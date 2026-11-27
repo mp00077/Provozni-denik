@@ -4,6 +4,42 @@ Změny jsou řazené od nejnovějšího data. Datum odpovídá dni provedení zm
 v časovém pásmu Europe/Prague. Starší záznamy byly doplněny zpětně podle průběhu
 vývoje v této konverzaci; datum změny se může lišit od data Git commitu.
 
+## 2026-11-27
+
+### Webová verze — Node.js a Next.js
+
+- Vytvořena samostatná aplikace v `web` (JavaScript/JSX, Next.js App Router,
+  React a Node.js). Desktopový Python projekt zůstává zachovaný.
+- Převedeny příchody, odchody, opravy s důvodem, audit původních/nových hodnot,
+  hledání, filtr přítomnosti, přehledové karty, nastavení výchozí serverovny,
+  CSV export a konzistentní JSON záloha evidence pro správce.
+- Přidána PostgreSQL databáze se schématem, verzovanými transakčními migracemi,
+  zámky při změnách, unikátní otevřenou návštěvou a SQL ochranou auditu.
+  Stejné úložiště funguje na Vercelu i Debianu; lokální Compose ukládá data do `web/db`.
+- Přidáno přihlášení s individuálními účty, role správce/operátor/auditor,
+  scrypt hashe hesel, podepsané HttpOnly cookies, ochrana originu a databázový
+  limit pokusů. Autor zápisu se určuje na serveru z ověřené relace.
+- Vytvořeno responzivní české rozhraní s původní ikonou, načítáním, lazy importy
+  dialogů, automatickým obnovením evidence a ovládáním dialogů klávesnicí.
+- Doplněno „O aplikaci“ s autorem a odkazem, datem sestavení, libovolným Git
+  tagem, krátkým commitem a verzí Node.js. Metadata vznikají při ručním buildu.
+- Přidán jednorázový read-only import původní SQLite evidence do prázdné PostgreSQL
+  včetně identifikátorů a auditní historie; při chybě se zápis vrátí zpět.
+- Doplněny příklady prostředí, Compose pro PostgreSQL, nginx, systemd a příprava
+  standalone výstupu. Návod popisuje Vercel, Debian, migrace, zálohování a omezení.
+- Přidány testy nad PostgreSQL enginem PGlite pro pravidla evidence, transakce,
+  audit, CSV, snapshot, přihlášení a oprávnění HTTP API a kontrola JS/JSX.
+- Doplněno prohlížečové ověření přes Playwright proti vývojovému Next.js serveru
+  s ukázkovými API daty, včetně příchodu, opravy, historie, odchodu, hledání,
+  informací o aplikaci a mobilní šířky. Uloženy náhledy v `web/docs/images`.
+- Přidány testy opakovaného spuštění migrací a převodu skutečné dočasné SQLite
+  databáze do PostgreSQL, zachování ID a odmítnutí opakovaného importu.
+- Přihlášení používá hashe ve formátu s dvojtečkami, aby se při načítání `.env`
+  v Next.js nebo Compose neexpandovaly části hashe jako proměnné prostředí.
+- Upraveno ignorování databázových dat tak, aby verzování zahrnovalo SQL migrace
+  webu; skutečné PostgreSQL soubory, závislosti, prostředí a výstupy se necommitují.
+- Přidán Prettier a příkazy pro jednotné formátování a jeho kontrolu v projektu webu.
+
 ## 2026-10-06
 
 ### Vzhled a ovládání

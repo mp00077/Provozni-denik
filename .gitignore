@@ -6,5 +6,5 @@ build/
 dist/
 *.sqlite3*
 *.log
-db/
+/db/
 logs/

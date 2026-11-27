@@ -1,0 +1,112 @@
+import { getPool } from '../../../lib/db.mjs';
+import { AppError } from '../../../lib/errors.mjs';
+import { createJournal } from '../../../lib/journal.mjs';
+import { checkOrigin, requireUser, login, cookie } from '../../../lib/auth.mjs';
+import { exportCsv } from '../../../lib/csv.mjs';
+import { buildInfo } from '../../../lib/build-info.mjs';
+
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+const privateHeaders = { 'Cache-Control': 'no-store, private', Vary: 'Cookie' };
+function json(data, status = 200, headers = {}) {
+  return Response.json(data, { status, headers: { ...privateHeaders, ...headers } });
+}
+async function body(request) {
+  if (!request.headers.get('content-type')?.includes('application/json'))
+    throw new AppError('Očekává se JSON.', 415);
+  const reader = request.body?.getReader();
+  const chunks = [];
+  let size = 0;
+  if (reader) {
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > 16384) {
+          await reader.cancel();
+          throw new AppError('Požadavek je příliš velký.', 413);
+        }
+        chunks.push(Buffer.from(value));
+      }
+    } finally {
+      reader.releaseLock();
+    }
+  }
+  const raw = Buffer.concat(chunks).toString('utf8');
+  try {
+    const result = JSON.parse(raw);
+    if (!result || Array.isArray(result) || typeof result !== 'object') throw new Error();
+    return result;
+  } catch {
+    throw new AppError('Neplatný JSON.');
+  }
+}
+async function handle(request) {
+  try {
+    const path = new URL(request.url).pathname.replace(/^\/api\/?/, '').replace(/\/$/, '');
+    const method = request.method;
+    if (method !== 'GET') checkOrigin(request);
+    if (path === 'login' && method === 'POST') {
+      const data = await body(request);
+      // Proxy musí přepisovat X-Real-IP; viz konfigurace nginx. Na Vercelu spravuje IP platforma.
+      const address = process.env.VERCEL
+        ? request.headers.get('x-vercel-forwarded-for')
+        : request.headers.get('x-real-ip');
+      const result = await login(getPool(), data.username, data.password, address || 'unknown');
+      return json({ user: result.user }, 200, { 'Set-Cookie': cookie(result.token) });
+    }
+    if (path === 'logout' && method === 'POST')
+      return json({ ok: true }, 200, { 'Set-Cookie': cookie('', true) });
+    const user = requireUser(request);
+    if (path === 'session' && method === 'GET') return json({ user });
+    if (path === 'about' && method === 'GET') return json(await buildInfo());
+    const journal = createJournal(getPool());
+    if (path === 'visits' && method === 'GET') return json({ visits: await journal.list() });
+    if (path === 'visits' && method === 'POST') {
+      requireUser(request, ['admin', 'operator']);
+      return json({ visit: await journal.arrive(await body(request), user.username) }, 201);
+    }
+    const visit = /^visits\/([^/]+)\/(departure|correction|history)$/.exec(path);
+    if (visit) {
+      if (visit[2] === 'history' && method === 'GET')
+        return json({ events: await journal.history(visit[1]) });
+      requireUser(request, ['admin', 'operator']);
+      if (visit[2] === 'departure' && method === 'POST')
+        return json({ visit: await journal.depart(visit[1], user.username) });
+      if (visit[2] === 'correction' && method === 'PATCH')
+        return json({ visit: await journal.correct(visit[1], await body(request), user.username) });
+    }
+    if (path === 'export' && method === 'GET')
+      return new Response(exportCsv(await journal.list()), {
+        headers: {
+          ...privateHeaders,
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="provozni-denik.csv"',
+        },
+      });
+    if (path === 'backup' && method === 'GET') {
+      requireUser(request, ['admin']);
+      return new Response(JSON.stringify(await journal.backup(), null, 2), {
+        headers: {
+          ...privateHeaders,
+          'Content-Type': 'application/json; charset=utf-8',
+          'Content-Disposition': 'attachment; filename="provozni-denik-zaloha.json"',
+        },
+      });
+    }
+    throw new AppError('Požadovaná operace neexistuje.', 404);
+  } catch (error) {
+    if (error instanceof AppError) return json({ error: error.message }, error.status);
+    // Nezapisovat hesla, spojovací řetězce ani SQL parametry do logů.
+    console.error('Operace evidence selhala.', { type: error?.name, code: error?.code });
+    return json(
+      {
+        error:
+          'Operace selhala. Zkontrolujte připojení a migrace databáze nebo kontaktujte správce.',
+      },
+      500,
+    );
+  }
+}
+export { handle as GET, handle as POST, handle as PATCH };

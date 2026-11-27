@@ -1,0 +1,26 @@
+[Unit]
+Description=Provozní deník Next.js
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=denik
+Group=denik
+WorkingDirectory=/opt/provozni-denik/web
+Environment=NODE_ENV=production
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3000
+EnvironmentFile=/etc/provozni-denik.env
+ExecStart=/usr/bin/node .next/standalone/server.js
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/opt/provozni-denik/web/.next
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

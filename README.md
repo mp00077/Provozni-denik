@@ -1,5 +1,8 @@
 # Provozní deník
 
+Webová verze v **Node.js a Next.js** je v adresáři [web](web/README.md).
+Obsahuje samostatnou evidenci s PostgreSQL, přihlášením a návodem pro Vercel i Debian.
+
 Základ lokální desktopové aplikace PySide6 pro evidenci přístupů do serverovny.
 Podporuje příchody, odchody, opravy s důvodem, auditní historii, hledání,
 filtr přítomných osob, export všech záznamů do CSV a konzistentní zálohu SQLite.

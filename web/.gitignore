@@ -1,0 +1,8 @@
+node_modules/
+.next/
+.env*
+!.env.example
+coverage/
+*.tsbuildinfo
+db/postgres/
+generated/build-info.json

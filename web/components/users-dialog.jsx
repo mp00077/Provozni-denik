@@ -1,0 +1,211 @@
+'use client';
+import { useEffect, useState } from 'react';
+import Modal from './modal.jsx';
+import Icon from './icons.jsx';
+import { api } from './api.mjs';
+const roleNames = { admin: 'Správce', operator: 'Operátor', auditor: 'Auditor' };
+export default function UsersDialog({ currentUser, onClose }) {
+  const [users, setUsers] = useState(null),
+    [error, setError] = useState(''),
+    [notice, setNotice] = useState('');
+  const [busy, setBusy] = useState(false),
+    [deleting, setDeleting] = useState(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    api('users', { signal: controller.signal })
+      .then((result) => setUsers(result.users))
+      .catch((error) => {
+        if (error.name !== 'AbortError') setError(error.message);
+      });
+    return () => controller.abort();
+  }, []);
+  async function create(event) {
+    event.preventDefault();
+    if (busy) return;
+    const form = event.currentTarget,
+      input = new FormData(form);
+    if (input.get('password') !== input.get('confirmPassword')) {
+      setError('Zadaná hesla se neshodují.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = await api('users', {
+        method: 'POST',
+        data: {
+          username: input.get('username'),
+          name: input.get('name'),
+          role: input.get('role'),
+          password: input.get('password'),
+        },
+      });
+      setUsers((previous) =>
+        [...previous, result.user].sort((a, b) => a.username.localeCompare(b.username, 'cs')),
+      );
+      form.reset();
+      setNotice(`Uživatel ${result.user.username} byl vytvořen.`);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function remove() {
+    if (!deleting || busy) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      await api(`users/${encodeURIComponent(deleting.username)}`, { method: 'DELETE' });
+      setUsers((previous) => previous.filter((user) => user.username !== deleting.username));
+      setNotice(`Uživatel ${deleting.username} byl smazán.`);
+      setDeleting(null);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Modal
+      title="Správa uživatelů"
+      description="Účty a oprávnění pro přístup do provozního deníku."
+      wide
+      busy={busy}
+      onClose={onClose}
+    >
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p className="notice" role="status">
+          {notice}
+        </p>
+      )}
+      {!users && !error && <p role="status">Načítám uživatele…</p>}
+      {users && (
+        <div className="users-layout">
+          <section>
+            <h3>
+              Uživatelské účty <span className="muted">({users.length})</span>
+            </h3>
+            <ul className="user-list">
+              {users.map((user) => (
+                <li key={user.username}>
+                  <div>
+                    <strong>{user.name}</strong>
+                    <span className="muted small">
+                      {user.username} · {roleNames[user.role]}
+                      {user.username === currentUser.username ? ' · Váš účet' : ''}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={busy || user.username === currentUser.username}
+                    onClick={() => {
+                      setDeleting(user);
+                      setError('');
+                      setNotice('');
+                    }}
+                    aria-label={`Smazat účet ${user.username}`}
+                  >
+                    <Icon name="close" size={16} />
+                    Smazat
+                  </button>
+                </li>
+              ))}
+            </ul>
+            {deleting && (
+              <section className="delete-confirm" aria-label="Potvrzení smazání">
+                <h3>Smazat účet {deleting.username}?</h3>
+                <p>
+                  Uživatel ztratí přístup a jeho relace přestanou platit. Historie návštěv zůstane
+                  zachovaná.
+                </p>
+                <div className="record-actions">
+                  <button disabled={busy} onClick={() => setDeleting(null)}>
+                    Zrušit smazání
+                  </button>
+                  <button className="danger" disabled={busy} onClick={remove}>
+                    {busy ? 'Mažu…' : 'Potvrdit smazání'}
+                  </button>
+                </div>
+              </section>
+            )}
+          </section>
+          <section className="new-user">
+            <h3>Nový uživatel</h3>
+            <p className="muted small">
+              Jméno účtu musí být jedinečné. Heslo zadejte nejméně na 12 znaků.
+            </p>
+            <form onSubmit={create}>
+              <fieldset disabled={busy} className="form-fields">
+                <label>
+                  Uživatelské jméno *
+                  <input
+                    name="username"
+                    required
+                    maxLength={100}
+                    autoComplete="off"
+                    placeholder="Např. jnovak"
+                  />
+                </label>
+                <label>
+                  Zobrazované jméno
+                  <input
+                    name="name"
+                    maxLength={150}
+                    autoComplete="off"
+                    placeholder="Např. Jan Novák"
+                  />
+                </label>
+                <label>
+                  Role
+                  <select name="role" defaultValue="operator">
+                    <option value="operator">Operátor — evidence a CSV</option>
+                    <option value="auditor">Auditor — čtení a CSV</option>
+                    <option value="admin">Správce — všechna oprávnění</option>
+                  </select>
+                </label>
+                <label>
+                  Heslo *
+                  <input
+                    name="password"
+                    type="password"
+                    required
+                    minLength={12}
+                    maxLength={1024}
+                    autoComplete="new-password"
+                  />
+                </label>
+                <label>
+                  Potvrzení hesla *
+                  <input
+                    name="confirmPassword"
+                    type="password"
+                    required
+                    minLength={12}
+                    maxLength={1024}
+                    autoComplete="new-password"
+                  />
+                </label>
+                <button className="primary" disabled={!users}>
+                  {busy ? 'Ukládám…' : 'Vytvořit uživatele'}
+                </button>
+              </fieldset>
+            </form>
+          </section>
+        </div>
+      )}
+      <footer className="modal-actions">
+        <button onClick={onClose} disabled={busy}>
+          Zavřít
+        </button>
+      </footer>
+    </Modal>
+  );
+}

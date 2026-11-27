@@ -6,6 +6,24 @@ vývoje v této konverzaci; datum změny se může lišit od data Git commitu.
 
 ## 2026-11-27
 
+### Veřejný přístup a správa uživatelů
+
+- Doplněn postup Windows pro veřejnou IP, doménu/název serveru, DNS, NAT,
+  HTTPS proxy Caddy, firewall, kanonický origin a ověření z dalších stanic.
+  Přidán vzor `web/deploy/Caddyfile`; popsán i přístup přes IP a interní DNS.
+- Přidána nabídka „Správa uživatelů“ pro správce s přehledem účtů, vytvořením
+  uživatele s rolí a heslem a potvrzeným smazáním; dialog se načítá lazy.
+- Doplněna migrace `002_users.sql`. Účty jsou v PostgreSQL a stávající
+  `APP_USERS_JSON` se převezme jednorázově; smazané účty se po restartu neobnoví.
+- Každé ověření relace kontroluje živý databázový účet. Smazání ruší jeho přístup,
+  historie evidence zůstává; nelze smazat sebe ani posledního správce.
+- Založení/smazání a reset hesla se transakčně auditují bez hesel a hashů.
+  Přidán serverový příkaz `user:reset-password` pro obnovu přístupu.
+- Aktualizovány instalační instrukce, konfigurace a testy migrací, přihlášení,
+  oprávnění a správy účtů, včetně prohlížečového scénáře založení a smazání.
+- Opravena maximální šířka širokých dialogů na mobilu a doplněna její kontrola
+  v prohlížečovém testu; správa účtů je na úzké obrazovce svisle posuvná.
+
 ### Instalační dokumentace webu
 
 - Rozšířen `web/README.md` o podrobný postup Windows/PowerShell: instalaci Node.js

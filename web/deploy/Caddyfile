@@ -1,0 +1,6 @@
+# Nahraďte doménu skutečným veřejným názvem s DNS směřujícím na tento server.
+denik.example.cz {
+    reverse_proxy 127.0.0.1:3000 {
+        header_up X-Real-IP {remote_host}
+    }
+}

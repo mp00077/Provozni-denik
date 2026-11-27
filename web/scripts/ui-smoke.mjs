@@ -77,6 +77,7 @@ try {
       created_by: 'novak',
     },
   ];
+  let users = [{ username: 'novak', name: 'Jan Novák', role: 'admin' }];
   await page.route('**/api/**', async (route) => {
     const request = route.request(),
       path = new URL(request.url()).pathname.replace('/api/', '');
@@ -93,6 +94,20 @@ try {
       data = { user };
     } else if (path === 'logout') {
       loggedIn = false;
+      data = { ok: true };
+    } else if (path === 'users' && request.method() === 'GET') data = { users };
+    else if (path === 'users' && request.method() === 'POST') {
+      const input = request.postDataJSON();
+      const account = {
+        username: input.username,
+        name: input.name || input.username,
+        role: input.role,
+      };
+      users.push(account);
+      data = { user: account };
+      status = 201;
+    } else if (path.startsWith('users/') && request.method() === 'DELETE') {
+      users = users.filter((account) => account.username !== decodeURIComponent(path.slice(6)));
       data = { ok: true };
     } else if (path === 'visits' && request.method() === 'GET') data = { visits };
     else if (path === 'visits' && request.method() === 'POST') {
@@ -194,14 +209,37 @@ try {
   await page.getByLabel('Hledat návštěvy').fill('neexistující');
   await page.getByText('Žádné odpovídající návštěvy').waitFor();
   await page.getByLabel('Hledat návštěvy').fill('');
+  await page.getByRole('button', { name: 'Správa uživatelů', exact: true }).click();
+  await page.getByRole('heading', { name: /Uživatelské účty/ }).waitFor();
+  await page.getByLabel('Uživatelské jméno *', { exact: true }).fill('novy');
+  await page.getByLabel('Zobrazované jméno', { exact: true }).fill('Nový operátor');
+  await page.getByLabel('Heslo *', { exact: true }).fill('new-password-long');
+  await page.getByLabel('Potvrzení hesla *', { exact: true }).fill('new-password-long');
+  await page.getByRole('button', { name: 'Vytvořit uživatele', exact: true }).click();
+  await page.getByText('Uživatel novy byl vytvořen.', { exact: true }).waitFor();
+  await page.screenshot({ path: 'docs/images/users.png', fullPage: true });
+  await page.getByRole('button', { name: 'Smazat účet novy', exact: true }).click();
+  await page.getByRole('button', { name: 'Potvrdit smazání', exact: true }).click();
+  await page.getByText('Uživatel novy byl smazán.', { exact: true }).waitFor();
+  await page.getByRole('button', { name: 'Zavřít', exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
   await page.screenshot({ path: 'docs/images/mobile.png', fullPage: true });
+  await page.getByRole('button', { name: 'Správa uživatelů', exact: true }).click();
+  await page.getByRole('heading', { name: /Uživatelské účty/ }).waitFor();
+  assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);
+  const modalBox = await page.getByRole('dialog').boundingBox();
+  assert.ok(
+    modalBox.x >= 0 && modalBox.x + modalBox.width <= 390,
+    'Mobilní dialog musí být celý na šířku v okně.',
+  );
+  await page.screenshot({ path: 'docs/images/users-mobile.png', fullPage: true });
+  await page.getByRole('button', { name: 'Zavřít', exact: true }).click();
   await page.getByRole('button', { name: 'Odhlásit se', exact: true }).click();
   await page.getByRole('heading', { name: 'Přihlášení do deníku' }).waitFor();
   assert.deepEqual(errors, []);
   console.log(
-    'HTTP smoke + přihlášení, příchod, oprava, historie, odchod, informace, hledání, mobil a odhlášení: OK.',
+    'HTTP smoke + evidence, informace, správa uživatelů (založení/smazání), mobil a přihlášení: OK.',
   );
 } catch (error) {
   console.error(logs.slice(-8000));

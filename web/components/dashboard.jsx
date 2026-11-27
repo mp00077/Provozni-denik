@@ -8,6 +8,7 @@ import { api, dateTime } from './api.mjs';
 const VisitDialog = dynamic(() => import('./visit-dialog.jsx'), { loading: () => <Loading /> });
 const HistoryDialog = dynamic(() => import('./history-dialog.jsx'), { loading: () => <Loading /> });
 const AboutDialog = dynamic(() => import('./about-dialog.jsx'), { loading: () => <Loading /> });
+const UsersDialog = dynamic(() => import('./users-dialog.jsx'), { loading: () => <Loading /> });
 const roleNames = { admin: 'Správce', operator: 'Operátor', auditor: 'Auditor' };
 
 function Login({ onLogin }) {
@@ -259,6 +260,12 @@ export default function Dashboard() {
         </div>
         <div className="nav-group">
           <span className="nav-label">NÁSTROJE</span>
+          {user.role === 'admin' && (
+            <button className="nav-item" onClick={() => setDialog('users')}>
+              <Icon name="users" />
+              Správa uživatelů
+            </button>
+          )}
           <button className="nav-item" onClick={() => download('export')} disabled={busy}>
             <Icon name="download" />
             Export CSV
@@ -513,6 +520,9 @@ export default function Dashboard() {
         <HistoryDialog visit={selected} onClose={() => setDialog(null)} />
       )}
       {dialog === 'about' && <AboutDialog onClose={() => setDialog(null)} />}
+      {dialog === 'users' && user.role === 'admin' && (
+        <UsersDialog currentUser={user} onClose={() => setDialog(null)} />
+      )}
       {dialog === 'departure' && selected && (
         <Modal
           title="Zapsat odchod"

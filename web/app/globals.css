@@ -1145,7 +1145,7 @@ dd {
   .modal {
     padding: 21px;
     width: calc(100vw - 24px);
-    max-width: none;
+    max-width: calc(100vw - 24px);
   }
   .modal-heading h2 {
     font-size: 21px;
@@ -1201,5 +1201,77 @@ dd {
   .error {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+select {
+  width: 100%;
+  margin-top: 7px;
+  min-height: 43px;
+  padding: 10px 12px;
+  background: white;
+  border: 1px solid #cedae5;
+  border-radius: 7px;
+  color: var(--ink);
+  font: inherit;
+}
+select:focus-visible {
+  outline: 3px solid #38b8c17a;
+  outline-offset: 3px;
+}
+.users-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 26px;
+}
+.user-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.user-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
+.user-list li strong,
+.user-list li span {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.user-list li button {
+  font-size: 11px;
+}
+.new-user {
+  padding: 20px;
+  background: #f7fafc;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.delete-confirm {
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: 8px;
+  background: #fff4f3;
+  border: 1px solid #efd4d2;
+  font-size: 12px;
+}
+button.danger {
+  background: #a3363c;
+  color: white;
+  border-color: #a3363c;
+}
+button.danger:hover:not(:disabled) {
+  background: #862a30;
+  color: white;
+}
+@media (max-width: 700px) {
+  .users-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .user-list li {
+    align-items: flex-start;
   }
 }

@@ -13,8 +13,10 @@ i nasazení na Vercel. Build spouští uživatel ručně.
 - [Požadavky a závislosti](#požadavky-a-závislosti)
 - [Windows: instalace a první spuštění](#windows-instalace-a-první-spuštění)
 - [Konfigurace a účty](#konfigurace-a-účty)
+- [Správa uživatelů v aplikaci](#správa-uživatelů-v-aplikaci)
 - [Windows: alternativa s Dockerem](#windows-alternativa-s-dockerem)
 - [Build a produkční spuštění](#build-a-produkční-spuštění)
+- [Veřejná IP a název serveru ve Windows](#veřejná-ip-a-název-serveru-ve-windows)
 - [Debian: instalace a služba](#debian-instalace-a-služba)
 - [Nasazení na Vercel](#nasazení-na-vercel)
 - [Import desktopových dat](#import-desktopových-dat)
@@ -26,6 +28,7 @@ i nasazení na Vercel. Build spouští uživatel ručně.
 ## Funkce
 
 - Individuální účty a role správce, operátora a auditora, ověřované na serveru.
+- Správa uživatelů pro správce: založení a smazání účtu v databázi.
 - Příchody, odchody, serverovna, účel návštěvy a případný doprovod.
 - Opravy s povinným důvodem, audit původních/nových hodnot a autora změny.
 - Atomický zápis návštěvy a auditu; ochrana duplicitních otevřených návštěv.
@@ -85,7 +88,7 @@ Pro místní vývoj nejsou nutné IIS ani Docker.
 ### 1. Node.js a npm
 
 1. Z [oficiální stránky](https://nodejs.org/en/download) stáhněte instalátor
-   Node.js **24 LTS** pro Windows a architekturu počítače, obvykle x64. 
+   Node.js **24 LTS** pro Windows a architekturu počítače, obvykle x64.
    Případně winget install OpenJS.NodeJS.LTS
 2. Ponechte instalaci npm a přidání do `PATH`.
 3. Po instalaci znovu otevřete terminál, případně i editor.
@@ -191,7 +194,8 @@ Nevkládejte původní heslo ani doslovné výpustky.
 npm.cmd run db:migrate
 ```
 
-Migrace vytvoří `visits`, `audit_events`, `auth_attempts` a `schema_migrations`.
+Migrace vytvoří `visits`, `audit_events`, `auth_attempts`, `schema_migrations`
+a tabulky účtů `app_users`, `user_initialization`, `user_events`.
 Výstup například `Migrace: 001_initial.sql` oznámí úspěšně aplikovanou migraci.
 Opakované spuštění již hotové migrace přeskočí. Migrace nemění desktopovou SQLite
 a nespouštějí se automaticky při otevření stránky.
@@ -235,14 +239,14 @@ APP_USERS_JSON=[{"username":"spravce","name":"Správce","role":"admin","password
 Všechny hodnoty `VLOZTE_...` nahraďte skutečnými. Neexistuje společné výchozí
 heslo. Pro nativní PostgreSQL bez Dockeru nepotřebujete `POSTGRES_PASSWORD`.
 
-| Proměnná            | Význam                                                         |
-| ------------------- | -------------------------------------------------------------- |
-| `DATABASE_URL`      | Databázový host, port, uživatel, heslo a název databáze        |
-| `APP_ORIGIN`        | Přesný origin webu včetně schématu a případného portu          |
-| `SESSION_SECRET`    | Náhodné tajemství alespoň 32 znaků; použijte uvedený generátor |
-| `APP_USERS_JSON`    | JSON pole webových účtů, rolí a hashů                          |
-| `POSTGRES_PASSWORD` | Pouze inicializační heslo PostgreSQL v Compose                 |
-| `PORT`              | Volitelný port serveru; jeho změna nenahrazuje změnu originu   |
+| Proměnná            | Význam                                                                    |
+| ------------------- | ------------------------------------------------------------------------- |
+| `DATABASE_URL`      | Databázový host, port, uživatel, heslo a název databáze                   |
+| `APP_ORIGIN`        | Přesný origin webu včetně schématu a případného portu                     |
+| `SESSION_SECRET`    | Náhodné tajemství alespoň 32 znaků; použijte uvedený generátor            |
+| `APP_USERS_JSON`    | Počáteční účty pro jednorázový převod do databáze; musí obsahovat správce |
+| `POSTGRES_PASSWORD` | Pouze inicializační heslo PostgreSQL v Compose                            |
+| `PORT`              | Volitelný port serveru; jeho změna nenahrazuje změnu originu              |
 
 JSON pište pro jednoduchost na **jeden řádek** s běžnými uvozovkami.
 Hashe používají dvojtečky, aby se při načítání `.env` neexpandovaly přes znak `$`.
@@ -274,9 +278,13 @@ Příklad struktury, v němž nahraďte zástupné hashe celými výsledky gener
 `_`, `.`, `@` a `-`. Volitelné `name` je zobrazované jméno do 150 znaků.
 Audit používá stabilní `username`. Každý operátor má mít vlastní účet.
 
-Účty se zatím spravují konfigurací, ne přes web. Po změně restartujte server,
-na Vercelu proveďte nové nasazení. Změna hesla či role zneplatní relace daného
-účtu, změna `SESSION_SECRET` všech účtů. Jinak relace platí osm hodin.
+`APP_USERS_JSON` je nyní **jen počáteční konfigurace**. Při prvním přihlášení
+se účty jednorázově zkopírují do PostgreSQL. Musí obsahovat alespoň jednoho správce.
+Příznak inicializace je v databázi: smazaný účet se při restartu neobnoví.
+Po převzetí lze `APP_USERS_JSON` z prostředí odstranit; pozdější změny JSON již
+účty nemění. Nové účty vytvářejte přes **Správa uživatelů**.
+Změna hesla v DB zneplatní jeho relace, změna `SESSION_SECRET` všech účtů.
+Jinak relace platí osm hodin.
 
 ### Hesla v URL a origin
 
@@ -287,6 +295,50 @@ Samotné heslo v PostgreSQL se tím nemění.
 `http://localhost:3000` a `http://127.0.0.1:3000` jsou různé originy.
 Při změně portu, domény nebo síťové IP upravte `APP_ORIGIN` a server restartujte.
 Konfigurace patří jen na server; nepoužívejte prefix `NEXT_PUBLIC_`.
+
+## Správa uživatelů v aplikaci
+
+### Aktualizace již fungující instalace
+
+Po aktualizaci zdrojů z adresáře `web` proveďte:
+
+```powershell
+npm.cmd run db:migrate
+```
+
+Tím se doplní `002_users.sql`. Dosavadní návštěvy a audit se nemažou.
+Dosavadní `APP_USERS_JSON` ponechte do prvního úspěšného přihlášení; účty se
+převezmou se stejnými jmény, rolemi a hashi. Převod může spustit také existující
+platná relace. V produkci následně ručně proveďte nový build a restart serveru;
+na Vercelu nasaďte novou verzi po migraci.
+
+### Vytvoření a smazání
+
+1. Přihlaste se správcem a v menu otevřete **Správa uživatelů**.
+2. Zadejte jedinečné uživatelské jméno, případně zobrazované jméno, roli,
+   heslo nejméně na 12 znaků a jeho potvrzení.
+3. Zvolte **Vytvořit uživatele**. Účet funguje okamžitě, bez restartu.
+4. Pro odebrání zvolte u účtu **Smazat** a **Potvrdit smazání**.
+
+API nevrací hesla ani hashe. Operátor ani auditor tuto nabídku nemají a jejich
+přímé požadavky server odmítá. Smazání ruší přístup i staré relace při dalším
+serverovém požadavku. Historické návštěvy a jejich původní autoři zůstanou.
+Vlastní přihlášený účet ani posledního správce nelze smazat.
+
+Založení a smazání se eviduje v `user_events` bez hesel a hashů. JSON snapshot
+evidence nezahrnuje účty ani jejich audit; úplný PostgreSQL dump je zahrnuje.
+
+### Zapomenuté heslo
+
+Správce serveru s přístupem k databázi a konfiguraci může z `web` spustit:
+
+```powershell
+npm.cmd run user:reset-password -- spravce
+```
+
+Nové heslo zadejte do skryté výzvy. Změna ruší staré relace a nevyžaduje restart.
+Nástroj používejte v důvěryhodném serverovém prostředí; není veřejným webovým API.
+Na Debianu použijte stejný příkaz s `npm`.
 
 ## Windows: alternativa s Dockerem
 
@@ -382,6 +434,152 @@ npm.cmd run dev -- --port 3001
 ```
 
 Přepínač portu origin automaticky nezmění.
+
+## Veřejná IP a název serveru ve Windows
+
+Níže jsou ukázkové adresy: veřejná IP **203.0.113.10**, vnitřní IP serveru
+**192.168.1.20**, veřejný název **denik.example.cz** a název počítače **SERVER01**.
+Nahraďte je skutečnými hodnotami. Příklad IP 203.0.113.10 je dokumentační,
+není určený ke skutečnému připojení.
+
+### 1. DNS a síť
+
+- V DNS své domény vytvořte záznam **A** pro `denik.example.cz` na veřejnou IP.
+  Záznam AAAA přidávejte jen tehdy, pokud skutečně poskytujete funkční IPv6.
+- Je-li Windows server za routerem, přesměrujte veřejné TCP **80 a 443**
+  na stejné porty jeho vnitřní IP. Té nastavte rezervaci DHCP nebo pevnou adresu.
+- Je-li IP přímo na serveru, NAT není potřeba. U CGNAT samotné přesměrování
+  na domácím routeru nestačí: potřebujete dosažitelnou veřejnou adresu
+  nebo infrastrukturu zajišťující příchozí spojení.
+- Název z příkazu `hostname` automaticky nevytváří veřejné DNS.
+  Krátký `SERVER01` funguje jen tam, kde jej klientská síť umí přeložit.
+  Pro internet použijte plný DNS název.
+
+```powershell
+hostname
+Resolve-DnsName denik.example.cz
+```
+
+### 2. Produkční Node server jen na místním rozhraní
+
+V `.env.local` nastavte kanonickou adresu:
+
+```dotenv
+APP_ORIGIN=https://denik.example.cz
+```
+
+V adresáři `web` proveďte migrace a ruční build, potom spusťte server:
+
+```powershell
+npm.cmd run db:migrate
+npm.cmd run build
+node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
+```
+
+Terminál nechte běžet. Port `3000` ani PostgreSQL `5432` neotevírejte do internetu.
+Zvenku se bude přistupovat přes HTTPS proxy. Produkční přihlašovací cookies
+jsou Secure; veřejné HTTP na samotném Node serveru proto není vhodný postup.
+
+### 3. HTTPS proxy Caddy ve Windows
+
+Jednoduchá možnost bez IIS je [Caddy](https://caddyserver.com/download).
+Stáhněte Windows verzi pro architekturu serveru, uložte ji například jako
+`C:\Tools\Caddy\caddy.exe` a ověřte:
+
+```powershell
+& 'C:\Tools\Caddy\caddy.exe' version
+```
+
+V projektu je připravený **`deploy/Caddyfile`**:
+
+```caddyfile
+denik.example.cz {
+    reverse_proxy 127.0.0.1:3000 {
+        header_up X-Real-IP {remote_host}
+    }
+}
+```
+
+Doménu nahraďte vlastní. Caddy přepíše IP hlavičku a předává provoz místnímu
+Node serveru. Při správném veřejném DNS a dosažitelných portech automaticky
+spravuje HTTPS certifikát pro doménu a přesměrování z HTTP.
+Porty nesmí současně zabírat jiná proxy nebo IIS.
+
+Z dalšího PowerShellu v adresáři `web`:
+
+```powershell
+& 'C:\Tools\Caddy\caddy.exe' validate --config .\deploy\Caddyfile --adapter caddyfile
+& 'C:\Tools\Caddy\caddy.exe' run --config .\deploy\Caddyfile --adapter caddyfile
+```
+
+Ve firewallu serveru povolte v administrátorském PowerShellu:
+
+```powershell
+New-NetFirewallRule -DisplayName 'Provozni denik HTTPS proxy' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 80,443
+```
+
+Stejné porty musí povolit také router či firewall poskytovatele. Node a Caddy
+pro tento ruční postup potřebují oba běžet. Pro nepřetržitý provoz je spusťte
+pod řízenými Windows službami s automatickým startem; samotné zavřené okno
+PowerShellu proces neudržuje. Instalátor Windows služeb projekt zatím neobsahuje.
+
+### 4. Přístup přímo přes veřejnou IP
+
+Doporučená adresa pro přihlášení je `https://denik.example.cz`.
+Pro pohodlný vstup přes HTTP IP lze do Caddyfile doplnit:
+
+```caddyfile
+http://203.0.113.10 {
+    redir https://denik.example.cz{uri} permanent
+}
+```
+
+Při otevření `http://203.0.113.10` se klient přesměruje na doménu s HTTPS.
+`APP_ORIGIN` zůstane doménový. Přístup na **HTTPS IP** je jiný případ: certifikát
+pro doménu s IP nesouhlasí a HTTP přesměrování tuto TLS chybu nevyřeší.
+
+Pokud požadujete přihlašování přímo na `https://203.0.113.10`, potřebujete
+certifikát zahrnující tuto IP v SAN a důvěryhodný pro klienty. Proxy pak může
+mít například následující alternativní blok s vaším certifikátem a klíčem:
+
+```caddyfile
+https://203.0.113.10 {
+    tls C:/certs/server.crt C:/certs/server.key
+    reverse_proxy 127.0.0.1:3000 {
+        header_up X-Real-IP {remote_host}
+    }
+}
+```
+
+V tom případě nastavte `APP_ORIGIN=https://203.0.113.10` a server restartujte.
+Aplikace má jeden kanonický origin; IP a doménu nepoužívejte jako dvě nezávislé
+přihlašovací adresy. Ostatní názvy přesměrujte na zvolenou adresu.
+
+### 5. Interní jméno serveru a ověření
+
+Pro LAN můžete zřídit interní DNS, například `server01.firma.example`, směřující
+na vnitřní IP. Klienti jej musí umět přeložit a důvěřovat jeho TLS certifikátu.
+Pro nepublikované interní názvy použijte interní CA, případně Caddy `tls internal`
+s distribucí jeho kořenového certifikátu podle pravidel organizace.
+Pouhé přejmenování Windows počítače tyto kroky nenahrazuje.
+
+Pro stejnou veřejnou doménu uvnitř sítě lze použít split DNS na vnitřní IP
+nebo NAT loopback. Stále se přihlašujete stejným doménovým originem.
+
+Ověřte z jiného počítače, pro veřejný přístup také z jiné sítě:
+
+```powershell
+Resolve-DnsName denik.example.cz
+Test-NetConnection denik.example.cz -Port 443
+```
+
+V prohlížeči otevřete `https://denik.example.cz`, ověřte důvěryhodný certifikát,
+přihlášení, příchod a historii. Při chybě „nepovolený původ“ porovnejte přesnou
+URL s `APP_ORIGIN`, včetně případného nestandardního portu.
+
+Podklady: [Caddy HTTPS](https://caddyserver.com/docs/quick-starts/https),
+[Caddy reverse proxy](https://caddyserver.com/docs/caddyfile/directives/reverse_proxy),
+[Windows firewall](https://learn.microsoft.com/en-us/powershell/module/netsecurity/new-netfirewallrule).
 
 ## Debian: instalace a služba
 
@@ -715,7 +913,7 @@ nebo GitHub Pages.
 
 Vlastník databáze může změnit ochranný auditní trigger. Nejde o kryptograficky
 neměnný audit ani potvrzení právního souladu. Retence, MFA, SSO, číselníky,
-webová správa účtů, obnova JSON a stránkování velké evidence nejsou implementované.
+obnova JSON a stránkování velké evidence nejsou implementované.
 Velké CSV/JSON mohou narazit na limity Vercelu; pro velká data využijte databázové
 nástroje. Odhlášení maže cookie v prohlížeči; případná odcizená kopie platí do
 expirace nebo zneplatnění změnou hesla, role či tajemství.

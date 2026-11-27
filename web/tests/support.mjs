@@ -1,13 +1,14 @@
 import { PGlite } from '@electric-sql/pglite';
-import { readFile } from 'node:fs/promises';
+import { readFile, readdir } from 'node:fs/promises';
 
 export async function testDatabase(withSchema = true) {
   const db = new PGlite();
   await db.waitReady;
-  if (withSchema)
-    await db.exec(
-      await readFile(new URL('../db/migrations/001_initial.sql', import.meta.url), 'utf8'),
-    );
+  if (withSchema) {
+    const directory = new URL('../db/migrations/', import.meta.url);
+    for (const file of (await readdir(directory)).filter((name) => name.endsWith('.sql')).sort())
+      await db.exec(await readFile(new URL(file, directory), 'utf8'));
+  }
   let queue = Promise.resolve();
   async function query(sql, values) {
     const result = values ? await db.query(sql, values) : (await db.exec(sql)).at(-1);

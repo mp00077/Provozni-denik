@@ -4,6 +4,7 @@ import { createJournal } from '../../../lib/journal.mjs';
 import { checkOrigin, requireUser, login, cookie } from '../../../lib/auth.mjs';
 import { exportCsv } from '../../../lib/csv.mjs';
 import { buildInfo } from '../../../lib/build-info.mjs';
+import { createAccounts } from '../../../lib/accounts.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -58,20 +59,42 @@ async function handle(request) {
     }
     if (path === 'logout' && method === 'POST')
       return json({ ok: true }, 200, { 'Set-Cookie': cookie('', true) });
-    const user = requireUser(request);
+    const user = await requireUser(request);
+    const requireRole = (roles) => {
+      if (!roles.includes(user.role)) throw new AppError('K této operaci nemáte oprávnění.', 403);
+    };
     if (path === 'session' && method === 'GET') return json({ user });
     if (path === 'about' && method === 'GET') return json(await buildInfo());
+    if (path === 'users') {
+      requireRole(['admin']);
+      const accounts = createAccounts(getPool());
+      if (method === 'GET') return json({ users: await accounts.list() });
+      if (method === 'POST')
+        return json({ user: await accounts.create(await body(request), user.username) }, 201);
+    }
+    const account = /^users\/([^/]+)$/.exec(path);
+    if (account && method === 'DELETE') {
+      requireRole(['admin']);
+      let name;
+      try {
+        name = decodeURIComponent(account[1]);
+      } catch {
+        throw new AppError('Neplatné uživatelské jméno.');
+      }
+      await createAccounts(getPool()).remove(name, user.username);
+      return json({ ok: true });
+    }
     const journal = createJournal(getPool());
     if (path === 'visits' && method === 'GET') return json({ visits: await journal.list() });
     if (path === 'visits' && method === 'POST') {
-      requireUser(request, ['admin', 'operator']);
+      requireRole(['admin', 'operator']);
       return json({ visit: await journal.arrive(await body(request), user.username) }, 201);
     }
     const visit = /^visits\/([^/]+)\/(departure|correction|history)$/.exec(path);
     if (visit) {
       if (visit[2] === 'history' && method === 'GET')
         return json({ events: await journal.history(visit[1]) });
-      requireUser(request, ['admin', 'operator']);
+      requireRole(['admin', 'operator']);
       if (visit[2] === 'departure' && method === 'POST')
         return json({ visit: await journal.depart(visit[1], user.username) });
       if (visit[2] === 'correction' && method === 'PATCH')
@@ -86,7 +109,7 @@ async function handle(request) {
         },
       });
     if (path === 'backup' && method === 'GET') {
-      requireUser(request, ['admin']);
+      requireRole(['admin']);
       return new Response(JSON.stringify(await journal.backup(), null, 2), {
         headers: {
           ...privateHeaders,
@@ -109,4 +132,4 @@ async function handle(request) {
     );
   }
 }
-export { handle as GET, handle as POST, handle as PATCH };
+export { handle as GET, handle as POST, handle as PATCH, handle as DELETE };

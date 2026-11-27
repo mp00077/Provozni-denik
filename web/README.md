@@ -1,186 +1,732 @@
 # Provozní deník — webová aplikace
 
-Samostatný port desktopové aplikace do **Node.js, Next.js App Router a Reactu**.
-Zdrojový kód je JavaScript/JSX. Desktopová verze v rodičovském adresáři zůstává
-nezávislá. Aplikace je připravena pro Vercel i vlastní Debian server.
+Samostatná webová verze v **Node.js, Next.js App Router, Reactu a PostgreSQL**.
+Zdrojový kód je JavaScript/JSX. Python a PySide6 nejsou pro web potřeba;
+desktopová verze v nadřazeném adresáři zůstává nezávislá.
+
+Návod popisuje instalaci závislostí, spuštění ve Windows, provoz na Debianu
+i nasazení na Vercel. Build spouští uživatel ručně.
+
+## Obsah
+
+- [Funkce](#funkce)
+- [Požadavky a závislosti](#požadavky-a-závislosti)
+- [Windows: instalace a první spuštění](#windows-instalace-a-první-spuštění)
+- [Konfigurace a účty](#konfigurace-a-účty)
+- [Windows: alternativa s Dockerem](#windows-alternativa-s-dockerem)
+- [Build a produkční spuštění](#build-a-produkční-spuštění)
+- [Debian: instalace a služba](#debian-instalace-a-služba)
+- [Nasazení na Vercel](#nasazení-na-vercel)
+- [Import desktopových dat](#import-desktopových-dat)
+- [Zálohování a obnova](#zálohování-a-obnova)
+- [Testy a údržba](#testy-a-údržba)
+- [Řešení problémů](#řešení-problémů)
+- [Struktura a omezení](#struktura-a-omezení)
 
 ## Funkce
 
-- Přihlášení jednotlivých operátorů, scrypt hashe hesel, podepsaná osmihodinová
-  HttpOnly relace a databázový limit pokusů o přihlášení.
-- Role `admin` (vše), `operator` (evidence, audit a CSV), `auditor` (čtení a CSV).
-  Oprávnění kontroluje server, ne pouze uživatelské rozhraní.
-- Příchody, odchody, opravy s důvodem, původní a nové hodnoty v auditní historii.
-- Atomický zápis návštěvy a auditu, zámky při odchodu a opravě, ochrana proti
-  duplicitní otevřené návštěvě stejné osoby ve stejné serverovně.
-- Přehled přítomných osob, vyhledávání, filtr přítomnosti, obnova každých 30 sekund.
-- CSV export všech návštěv s ochranou proti vzorcům. Záloha správce obsahuje
-  konzistentní JSON snapshot návštěv i auditu z jedné read-only transakce.
-- Výchozí serverovna uložená v prohlížeči. Lazy načítané dialogy historie,
-  návštěvy a informací o aplikaci. Úvodní stav načítání.
-- Autor s odkazem, datum sestavení, libovolný Git tag, krátký commit s plným
-  hashem v tooltipu a verze Node.js v informacích o aplikaci.
-- Responzivní české rozhraní, ovládání klávesnicí, modální dialogy s focus trapem.
+- Individuální účty a role správce, operátora a auditora, ověřované na serveru.
+- Příchody, odchody, serverovna, účel návštěvy a případný doprovod.
+- Opravy s povinným důvodem, audit původních/nových hodnot a autora změny.
+- Atomický zápis návštěvy a auditu; ochrana duplicitních otevřených návštěv.
+- Přehled přítomných osob, hledání, filtrování a obnova každých 30 sekund.
+- CSV export všech návštěv a konzistentní JSON záloha evidence pro správce.
+- Responzivní české rozhraní, lazy dialogy, výchozí serverovna v prohlížeči.
+- O aplikaci: autor s odkazem, datum sestavení, Git tag, commit a verze Node.js.
 
-V prohlížeči se neukládá databáze ani hesla. Záznamy jsou společné pro všechny
-stanice a uložené v PostgreSQL. Časy jsou v databázi UTC, zobrazení Europe/Prague.
-Osoba a serverovna jsou zatím přesně porovnávané textové identifikátory.
+Data jsou společná pro všechny stanice a uložená na serveru v PostgreSQL.
+Prohlížeč neukládá databázi ani hesla. Časy se zobrazují v **Europe/Prague**.
 
-## Proč PostgreSQL
+## Požadavky a závislosti
 
-Vercel Functions nemají trvalý zapisovatelný souborový systém pro SQLite.
-Stejná PostgreSQL implementace proto běží na Vercelu s externí databází a na
-Debianu s lokální nebo externí databází. Na Debianu přiložený Compose ukládá
-databázové soubory do **`web/db/postgres`**; SQL migrace jsou v `web/db/migrations`.
-Používejte PostgreSQL 17 nebo novější a Node.js 22.13+ (doporučeno Node.js 24 LTS).
+### Systémové instalace
 
-## První spuštění
+| Součást                 | Verze / použití                                              |
+| ----------------------- | ------------------------------------------------------------ |
+| Node.js                 | Doporučeno **24 LTS**, minimum projektu 22.13                |
+| npm                     | Součást standardní instalace Node.js                         |
+| PostgreSQL              | **17 nebo novější**, lokální nebo vzdálený server            |
+| Prohlížeč               | Aktuální Edge, Chrome, Firefox nebo Safari                   |
+| Git                     | Volitelný při stažení ZIP; slouží k aktualizacím a metadatům |
+| Docker Desktop / Engine | Volitelná alternativa instalace PostgreSQL                   |
 
-Příkazy provádějte v adresáři `web`. Build spouští uživatel ručně.
+Node.js a PostgreSQL jsou dvě samostatné instalace. `npm ci` **nenainstaluje
+PostgreSQL server**. Docker nepotřebujete, pokud databázi nainstalujete přímo
+nebo použijete vzdálenou službu.
 
-```sh
-npm ci
-cp .env.example .env.local
+Oficiální stažení: [Node.js](https://nodejs.org/en/download),
+[PostgreSQL Windows](https://www.postgresql.org/download/windows/),
+[Git Windows](https://git-scm.com/downloads/win),
+[Docker Desktop Windows](https://docs.docker.com/desktop/setup/install/windows-install/).
+
+### Balíčky projektu
+
+`npm ci` instaluje verze podle přiloženého `package-lock.json`:
+
+| Balíček                  | Úloha                                   |
+| ------------------------ | --------------------------------------- |
+| `next`                   | Server, routing a produkční sestavení   |
+| `react`, `react-dom`     | Uživatelské rozhraní                    |
+| `pg`                     | PostgreSQL klient a pool spojení        |
+| `@electric-sql/pglite`   | PostgreSQL engine pro automatické testy |
+| `playwright`             | Prohlížečové testy                      |
+| `typescript`, `@types/*` | Kontrola JS/JSX a podklady pro editor   |
+| `prettier`               | Jednotné formátování kódu               |
+
+Před buildem nevynechávejte vývojové závislosti. Prohlížeč Playwrightu se
+instaluje zvlášť až při potřebě prohlížečových testů. Next.js a React
+neinstalujte globálně.
+
+## Windows: instalace a první spuštění
+
+Postup používá **PowerShell** a PostgreSQL nainstalovaný přímo ve Windows.
+Pro místní vývoj nejsou nutné IIS ani Docker.
+
+### 1. Node.js a npm
+
+1. Z [oficiální stránky](https://nodejs.org/en/download) stáhněte instalátor
+   Node.js **24 LTS** pro Windows a architekturu počítače, obvykle x64. 
+   Případně winget install OpenJS.NodeJS.LTS
+2. Ponechte instalaci npm a přidání do `PATH`.
+3. Po instalaci znovu otevřete terminál, případně i editor.
+4. Ověřte:
+
+```powershell
+node --version
+npm.cmd --version
 ```
 
-Na Windows lze místo `cp` použít `Copy-Item .env.example .env.local`.
-Upravte `DATABASE_URL`, `APP_ORIGIN`, `SESSION_SECRET`, `APP_USERS_JSON`.
-Tajemství vytvoříte například:
+První příkaz má vypsat například `v24.x.x`, druhý verzi npm. Ve Windows návodech
+používáme `npm.cmd`, aby nevadila případná blokace `npm.ps1` zásadami PowerShellu.
+Není nutné měnit Execution Policy.
 
-```sh
+### 2. PostgreSQL
+
+1. Otevřete [PostgreSQL Windows installers](https://www.postgresql.org/download/windows/)
+   a zvolte instalátor EDB pro PostgreSQL 17 nebo novější.
+2. Nainstalujte server a příkazové nástroje. pgAdmin je volitelný grafický správce.
+3. Poznamenejte si heslo správce `postgres`, port (výchozí `5432`) a cestu instalace.
+4. PostgreSQL nechte běžet jako službu Windows.
+
+Příklady používají `C:\Program Files\PostgreSQL\17`. U jiné verze cestu upravte:
+
+```powershell
+& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' --version
+Get-Service -Name '*postgres*'
+Test-NetConnection 127.0.0.1 -Port 5432
+```
+
+Služba má mít stav `Running`, test portu `TcpTestSucceeded: True`.
+Databázový server nemusí být dostupný z internetu.
+
+### 3. Databáze a databázový účet
+
+Připojte se jako správce. Heslo zadáte do výzvy, není součástí příkazu:
+
+```powershell
+& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -h 127.0.0.1 -p 5432 -U postgres -d postgres -W
+```
+
+V konzoli `psql` spusťte:
+
+```sql
+CREATE ROLE denik LOGIN;
+\password denik
+CREATE DATABASE denik OWNER denik;
+\q
+```
+
+Po `\password denik` zadejte nové silné heslo a potvrďte je. Toto heslo použijete
+v `DATABASE_URL`. Pokud databáze či účet existují, nevytvářejte je znovu;
+použijte jejich platné údaje.
+
+**Databázový účet `denik` není přihlášení operátora do webu.** Webové účty se
+nastavují samostatně v `APP_USERS_JSON`.
+
+### 4. Zdrojové kódy a npm závislosti
+
+Stáhněte repozitář přes Git nebo ZIP a přejděte do jeho složky `web`:
+
+```powershell
+Set-Location -LiteralPath 'C:\Users\mp\Documents\GitHub\Provozní deník\web'
+Test-Path -LiteralPath package.json
+npm.cmd ci
+```
+
+Cestu upravte podle svého umístění. `Test-Path` musí vrátit `True`.
+Instalace vytvoří `node_modules` a potřebuje přístup k `https://registry.npmjs.org`.
+Pythonové `venv`, `pip`, `pyside6-uic` ani desktopový `scripts/build.py` web nepoužívá.
+
+### 5. Konfigurace, tajemství a účet správce
+
+Pokud `.env.local` ještě nemáte:
+
+```powershell
+Copy-Item -LiteralPath .env.example -Destination .env.local
+notepad .env.local
+```
+
+Při aktualizaci existující konfiguraci nepřepisujte ukázkou.
+Hodnoty doplňte podle [Konfigurace a účty](#konfigurace-a-účty).
+Tajemství podpisu relací vygenerujte:
+
+```powershell
 node -e "console.log(require('node:crypto').randomBytes(48).toString('base64url'))"
-npm run user:hash
 ```
 
-Generátor hesla vyžaduje nejméně 12 znaků a v terminálu heslo nevypisuje.
-Výsledný hash vložte do JSON konfigurace. Například dva účty:
+Celý výsledek vložte do `SESSION_SECRET`. Hash hesla správce vytvořte:
+
+```powershell
+npm.cmd run user:hash
+```
+
+Zadejte nejméně 12 znaků a Enter. Heslo se během psaní nezobrazuje.
+Celý výsledek `scrypt:...:...` vložte do `passwordHash` účtu.
+Nevkládejte původní heslo ani doslovné výpustky.
+
+### 6. Ověření spojení a migrace
+
+```powershell
+& 'C:\Program Files\PostgreSQL\17\bin\psql.exe' -h 127.0.0.1 -p 5432 -U denik -d denik -W -c 'SELECT current_database(), current_user;'
+npm.cmd run db:migrate
+```
+
+Migrace vytvoří `visits`, `audit_events`, `auth_attempts` a `schema_migrations`.
+Výstup například `Migrace: 001_initial.sql` oznámí úspěšně aplikovanou migraci.
+Opakované spuštění již hotové migrace přeskočí. Migrace nemění desktopovou SQLite
+a nespouštějí se automaticky při otevření stránky.
+
+### 7. Spuštění a první návštěva
+
+```powershell
+npm.cmd run dev
+```
+
+Terminál ponechte otevřený a otevřete [http://localhost:3000](http://localhost:3000).
+Přihlaste se jménem z `APP_USERS_JSON` a původním heslem, ze kterého vznikl hash.
+Při prvním otevření Next.js chvíli připravuje stránku.
+
+1. Přes **Zapsat příchod** přidejte návštěvu s osobou, serverovnou a účelem.
+2. Vyberte řádek, otevřete **Historie** a ověřte autora záznamu.
+3. Zapište odchod a ověřte stav **Uzavřeno**.
+4. Opravy provádějte přes **Opravit** s uvedením důvodu.
+
+`Ctrl+C` server ukončí, data v PostgreSQL zůstanou. Příště stačí běžící databáze
+a `npm.cmd run dev`. Vývojový server standardně poslouchá jen na místním rozhraní.
+
+## Konfigurace a účty
+
+### Soubor prostředí
+
+Konfigurace musí být přesně **`web/.env.local`**, vedle `package.json`, v UTF-8.
+Ověřte, že Poznámkový blok nepřidal `.txt`. Soubor se nevkládá do Gitu.
+
+Next.js načítá `.env.local` pro vývoj a běžný start; CLI migrace/importu jej
+načítají přes Node `--env-file-if-exists`. U standalone/systemd používá tento
+návod explicitní serverový EnvironmentFile.
+
+```dotenv
+DATABASE_URL=postgresql://denik:VLOZTE_DATABAZOVE_HESLO@127.0.0.1:5432/denik
+APP_ORIGIN=http://localhost:3000
+SESSION_SECRET=VLOZTE_CELY_VYGENEROVANY_NAHODNY_RETEZEC
+APP_USERS_JSON=[{"username":"spravce","name":"Správce","role":"admin","passwordHash":"VLOZTE_CELY_VYGENEROVANY_HASH"}]
+```
+
+Všechny hodnoty `VLOZTE_...` nahraďte skutečnými. Neexistuje společné výchozí
+heslo. Pro nativní PostgreSQL bez Dockeru nepotřebujete `POSTGRES_PASSWORD`.
+
+| Proměnná            | Význam                                                         |
+| ------------------- | -------------------------------------------------------------- |
+| `DATABASE_URL`      | Databázový host, port, uživatel, heslo a název databáze        |
+| `APP_ORIGIN`        | Přesný origin webu včetně schématu a případného portu          |
+| `SESSION_SECRET`    | Náhodné tajemství alespoň 32 znaků; použijte uvedený generátor |
+| `APP_USERS_JSON`    | JSON pole webových účtů, rolí a hashů                          |
+| `POSTGRES_PASSWORD` | Pouze inicializační heslo PostgreSQL v Compose                 |
+| `PORT`              | Volitelný port serveru; jeho změna nenahrazuje změnu originu   |
+
+JSON pište pro jednoduchost na **jeden řádek** s běžnými uvozovkami.
+Hashe používají dvojtečky, aby se při načítání `.env` neexpandovaly přes znak `$`.
+
+### Role a další účty
+
+| Role       | Čtení, historie, CSV | Příchod, odchod, oprava | JSON záloha |
+| ---------- | -------------------- | ----------------------- | ----------- |
+| `admin`    | Ano                  | Ano                     | Ano         |
+| `operator` | Ano                  | Ano                     | Ne          |
+| `auditor`  | Ano                  | Ne                      | Ne          |
+
+Příklad struktury, v němž nahraďte zástupné hashe celými výsledky generátoru:
 
 ```json
 [
   { "username": "spravce", "name": "Správce", "role": "admin", "passwordHash": "scrypt:...:..." },
-  { "username": "novak", "name": "Jan Novák", "role": "operator", "passwordHash": "scrypt:...:..." }
+  {
+    "username": "novak",
+    "name": "Jan Novák",
+    "role": "operator",
+    "passwordHash": "scrypt:...:..."
+  },
+  { "username": "auditor", "name": "Auditor", "role": "auditor", "passwordHash": "scrypt:...:..." }
 ]
 ```
 
-Nedoplňujte ukázkové `...` — použijte celé vygenerované hashe. Pole `name` je
-zobrazované jméno, do auditu se ukládá stabilní `username`. Změna hesla nebo role
-zneplatní dřívější relace daného účtu. Účty se spravují v serverové konfiguraci;
-webové rozhraní pro správu účtů není implementované.
+`username` musí být jedinečné, nejvýše 100 znaků; povolena jsou písmena, číslice,
+`_`, `.`, `@` a `-`. Volitelné `name` je zobrazované jméno do 150 znaků.
+Audit používá stabilní `username`. Každý operátor má mít vlastní účet.
 
-Lokální PostgreSQL přes Docker (volitelné):
+Účty se zatím spravují konfigurací, ne přes web. Po změně restartujte server,
+na Vercelu proveďte nové nasazení. Změna hesla či role zneplatní relace daného
+účtu, změna `SESSION_SECRET` všech účtů. Jinak relace platí osm hodin.
 
-```sh
-docker compose --env-file .env.local -f deploy/compose.yaml up -d
-npm run db:migrate
-npm run dev
+### Hesla v URL a origin
+
+Speciální znaky databázového hesla, například `@`, `:`, `/`, `#`, `?` a `%`,
+musí být v URL percent-encoded: heslo `A@B` se zapíše jako `A%40B`.
+Samotné heslo v PostgreSQL se tím nemění.
+
+`http://localhost:3000` a `http://127.0.0.1:3000` jsou různé originy.
+Při změně portu, domény nebo síťové IP upravte `APP_ORIGIN` a server restartujte.
+Konfigurace patří jen na server; nepoužívejte prefix `NEXT_PUBLIC_`.
+
+## Windows: alternativa s Dockerem
+
+Docker **nahrazuje nativní instalaci PostgreSQL**, nikoli Node.js.
+Nepouštějte zároveň jiný PostgreSQL na stejném portu `5432`.
+
+1. Nainstalujte [Docker Desktop](https://docs.docker.com/desktop/setup/install/windows-install/)
+   podle požadavků pro Windows a WSL 2. Případné zapnutí WSL a restart systému
+   proveďte podle jeho průvodce.
+2. Spusťte Docker Desktop, zvolte Linux containers a počkejte na běžící engine.
+3. Ověřte `docker version` a `docker compose version`.
+4. Připravte `.env.local`, účty a tajemství jako výše. Databázové hodnoty musí odpovídat:
+
+```dotenv
+POSTGRES_PASSWORD=VLOZTE_DATABAZOVE_HESLO
+DATABASE_URL=postgresql://denik:VLOZTE_DATABAZOVE_HESLO@127.0.0.1:5432/denik
 ```
 
-Otevřete `http://localhost:3000`. Použijte přesně stejný origin jako v `APP_ORIGIN`.
-Next.js načítá `.env.local` automaticky; CLI migrace a importu používají Node
-`--env-file-if-exists`. Heslo pro Compose i URL musí být totožné. Speciální znaky
-v hesle pro `DATABASE_URL` musí být URL-encoded. Pokud PostgreSQL již provozujete,
-stačí nastavit jeho URL a spustit migrace. Migrace se nespouští z HTTP požadavků.
+Heslo v URL případně zakódujte. Potom z `web`:
 
-## Převod desktopových dat
+```powershell
+docker compose --env-file .env.local -f deploy/compose.yaml up -d
+docker compose --env-file .env.local -f deploy/compose.yaml ps
+docker compose --env-file .env.local -f deploy/compose.yaml logs --tail 50 database
+```
 
-Po migraci schématu lze převést existující SQLite databázi **do prázdné PostgreSQL**:
+Počkejte na připravenou databázi (`healthy`), potom:
+
+```powershell
+npm.cmd run db:migrate
+npm.cmd run dev
+```
+
+Compose vytvoří databázi i uživatele `denik`; `CREATE ROLE` a `CREATE DATABASE`
+z nativního postupu zde neprovádějte. Port je vystaven jen na `127.0.0.1`.
+Data se ukládají do **`web/db/postgres`** a restart kontejneru je nemaže.
+
+Změna `POSTGRES_PASSWORD` po prvním vytvoření úložiště **nezmění heslo existující
+databáze**. To změňte přes PostgreSQL a upravte také `DATABASE_URL`.
+Pozastavení a opětovné spuštění:
+
+```powershell
+docker compose --env-file .env.local -f deploy/compose.yaml stop
+docker compose --env-file .env.local -f deploy/compose.yaml start
+```
+
+Compose spouští pouze databázi, Next.js běží zvlášť přes npm.
+
+## Build a produkční spuštění
+
+| Režim      | Příkaz                       | Význam                                                |
+| ---------- | ---------------------------- | ----------------------------------------------------- |
+| Vývoj      | `npm run dev`                | Průběžná kompilace a načítání změn                    |
+| Build      | `npm run build`              | Ruční příprava produkčních souborů do `.next`         |
+| Produkce   | `npm run start`              | Spuštění již sestavené aplikace                       |
+| Standalone | `npm run prepare:standalone` | Doplnění souborů pro samostatný Node server po buildu |
+
+Build nejprve automaticky spustí `prebuild` s metadaty autora, data, tagu,
+commitu a Node.js. Tag je volitelný a libovolného formátu. Databáze nemusí být
+dostupná při samotném buildu, ale musí při přihlášení a práci s evidencí.
+
+Windows, z adresáře `web`:
+
+```powershell
+npm.cmd ci
+npm.cmd run db:migrate
+npm.cmd run build
+npm.cmd run start
+```
+
+Terminál ponechte otevřený. Změny zdrojů vyžadují nový build a restart.
+Pythonový build a jeho čištění `dist` tento web neobsluhují.
+
+Produkce nastavuje **Secure cookies**. Pro spolehlivé přihlášení ji provozujte
+přes **HTTPS**, obvykle prostřednictvím reverzní proxy (IIS, nginx apod.).
+Pro místní HTTP vývoj použijte `npm.cmd run dev`. Proxy musí přepisovat
+`X-Real-IP`, aby správně fungoval přihlašovací limit.
+
+Aktuální `npm run start` naslouchá na `0.0.0.0`. Pro místní rozhraní místo něj:
+
+```powershell
+node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
+```
+
+Pro další stanice nastavte veřejný HTTPS `APP_ORIGIN`, proxy a firewall.
+PostgreSQL nemusíte klientům vystavovat. Projekt zatím nemá instalátor Windows
+služby ani hotovou konfiguraci IIS.
+
+Jiný vývojový port: změňte `APP_ORIGIN=http://localhost:3001` a spusťte:
+
+```powershell
+npm.cmd run dev -- --port 3001
+```
+
+Přepínač portu origin automaticky nezmění.
+
+## Debian: instalace a služba
+
+### 1. Systém a Node.js
+
+```sh
+sudo apt update
+sudo apt install -y git ca-certificates xz-utils postgresql postgresql-client nginx nano
+```
+
+Ověřte PostgreSQL 17+. Případně použijte
+[oficiální PostgreSQL repozitář](https://www.postgresql.org/download/linux/debian/).
+Node.js 24 nainstalujte podle [oficiálního návodu](https://nodejs.org/en/download)
+pro architekturu serveru tak, aby byl dostupný i systémové službě.
+Výchozí apt balíček některých Debianů může být starší než minimum projektu.
+
+```sh
+node --version
+npm --version
+command -v node
+psql --version
+```
+
+Npm závislosti instalujte jako vlastník projektu, nikoli `sudo npm ci`.
+
+### 2. Databáze a systémový účet
+
+```sh
+sudo systemctl enable --now postgresql
+sudo -u postgres psql
+```
+
+V `psql`:
+
+```sql
+CREATE ROLE denik LOGIN;
+\password denik
+CREATE DATABASE denik OWNER denik;
+\q
+```
+
+Systémový účet služby je oddělený od databázového uživatele:
+
+```sh
+sudo useradd --system --user-group --home-dir /opt/provozni-denik --shell /usr/sbin/nologin denik
+sudo mkdir -p /opt/provozni-denik
+sudo chown denik:denik /opt/provozni-denik
+```
+
+Repozitář umístěte do `/opt/provozni-denik`, aby existoval
+`/opt/provozni-denik/web/package.json`. Nahraďte zástupnou URL skutečnou:
+
+```sh
+sudo -u denik git clone URL_VASEHO_REPOZITARE /opt/provozni-denik
+cd /opt/provozni-denik/web
+sudo -u denik npm ci
+sudo -u denik cp .env.example .env.local
+sudo -u denik nano .env.local
+```
+
+Nastavte databázi, účty, tajemství a HTTPS origin. Hash i tajemství vytvoříte
+stejnými příkazy jako ve Windows, pouze `npm` místo `npm.cmd`.
+
+### 3. Migrace a ruční sestavení
+
+```sh
+sudo -u denik npm run db:migrate
+sudo -u denik npm run build
+sudo -u denik npm run prepare:standalone
+```
+
+Poslední příkaz doplní veřejné soubory, statické soubory a metadata do
+`.next/standalone`; používá se až po úspěšném buildu.
+
+### 4. systemd
+
+```sh
+sudo install -m 600 -o root -g root .env.local /etc/provozni-denik.env
+sudo cp deploy/provozni-denik.service /etc/systemd/system/provozni-denik.service
+sudo systemctl edit --full provozni-denik.service
+```
+
+Zkontrolujte pracovní adresář, účet, EnvironmentFile a `ExecStart`. Vzor používá
+`/usr/bin/node`; skutečnou cestu zjistěte přes `command -v node` a případně upravte.
+
+```sh
+sudo systemctl daemon-reload
+sudo systemctl enable --now provozni-denik
+sudo systemctl status provozni-denik
+sudo journalctl -u provozni-denik -n 100 --no-pager
+```
+
+Služba používá produkci, `HOSTNAME=127.0.0.1`, `PORT=3000` a nezávisí na terminálu.
+Při změně prostředí synchronizujte konfiguraci CLI i služby a službu restartujte.
+
+### 5. nginx a HTTPS
+
+```sh
+sudo cp deploy/nginx.conf /etc/nginx/sites-available/provozni-denik
+sudo nano /etc/nginx/sites-available/provozni-denik
+```
+
+Změňte `server_name` na vlastní doménu s DNS směřujícím na server.
+Při prvním nastavení aktivujte konfiguraci:
+
+```sh
+sudo ln -s /etc/nginx/sites-available/provozni-denik /etc/nginx/sites-enabled/provozni-denik
+sudo nginx -t
+sudo systemctl reload nginx
+```
+
+Existující symlink podruhé nevytvářejte. Vzor zatím poskytuje HTTP.
+Pro veřejnou doménu lze doplnit certifikát například:
+
+```sh
+sudo apt install -y certbot python3-certbot-nginx
+sudo certbot --nginx -d denik.example.cz
+```
+
+Doménu nahraďte skutečnou, nastavte přesměrování na HTTPS a ověřte `APP_ORIGIN`.
+Pro interní doménu použijte interní CA podle pravidel organizace. Další proxy
+před nginx vyžaduje konfiguraci důvěryhodných adres pro správnou IP klienta.
+
+## Nasazení na Vercel
+
+Vercel Functions nemají trvalý zapisovatelný disk pro lokální SQLite.
+Použijte externí PostgreSQL, například přes Vercel Marketplace. Pro aplikaci
+vyberte pooled URL pro serverless, pro migrace případně přímou URL.
+TLS nastavte podle dokumentace poskytovatele.
+
+1. Importujte repozitář, nastavte **Root Directory: `web`**, framework **Next.js**
+   a Node.js **24**.
+2. Install Command může být `npm ci`, Build Command **`npm run build`**.
+   Output Directory ponechte výchozí, nenastavujte `dist`.
+3. Nastavte Environment Variables `DATABASE_URL`, `APP_ORIGIN`, `SESSION_SECRET`
+   a `APP_USERS_JSON`. Vkládejte jen hodnoty bez názvů proměnných a bez vnějších
+   shellových uvozovek; JSON je celé pole účtů.
+4. Origin má být skutečná adresa, například `https://vase-aplikace.vercel.app`.
+5. Proveďte migrace z důvěryhodného prostředí s přístupem do databáze.
+6. Spusťte nasazení a ověřte přihlášení a první návštěvu.
+
+Jednorázová migrace vzdálené databáze v lokálním PowerShellu:
+
+```powershell
+$env:DATABASE_URL = 'POSTGRESQL_URL_OD_POSKYTOVATELE'
+npm.cmd run db:migrate
+Remove-Item Env:DATABASE_URL
+```
+
+Zástupnou URL nahraďte skutečnou. Prostředí procesu má přednost před `.env.local`;
+po odstranění proměnné se CLI vrátí k souborové hodnotě.
+
+Preview nasazení potřebují vlastní databázi, tajemství a origin. Proměnlivé
+preview domény nejsou hromadně povolené. Změny prostředí vyžadují nové nasazení.
+Tajemství nedávejte do `NEXT_PUBLIC_*`. Git tag je volitelný, v mělkém checkoutu
+nemusí být dostupný; commit může dodat `VERCEL_GIT_COMMIT_SHA`.
+Na Vercelu nepotřebujete místní `db` adresář ani Docker.
+
+## Import desktopových dat
+
+Nejprve připravte prázdnou PostgreSQL a proveďte migrace. Potom z `web`:
+
+```powershell
+npm.cmd run db:import-sqlite -- '..\db\denik.sqlite3'
+```
+
+Debian:
 
 ```sh
 npm run db:import-sqlite -- ../db/denik.sqlite3
 ```
 
-Používá Node `node:sqlite` (na některých verzích Node vypisuje experimental warning).
-Zdroj se otevírá pouze pro čtení a konzistentní snapshot, nepřepisuje se. Import
-zachová ID, časové údaje, operátory i kompletní audit. Cíl se po dobu importu
-uzamkne; neprázdný cíl se odmítne. Při chybě se celá transakce vrátí zpět.
-Před přechodem proveďte finální zálohu a zastavte desktopové zápisy, jinak se
-po importu další desktopové záznamy do webu automaticky nepřenesou.
+Lze zadat jinou absolutní cestu; cestu s mezerami uzavřete do uvozovek.
+`node:sqlite` může na některých verzích Node vypsat experimental warning;
+ten sám o sobě není chybou importu.
 
-## Vercel
+Zdroj se otevírá jen pro čtení konzistentního snapshotu. Zachovají se ID, časy,
+operátoři a celý audit. Cíl se během importu uzamkne; neprázdný cíl či nepodporované
+schéma se odmítne. Při chybě se transakce vrátí zpět.
 
-1. Importujte repozitář do Vercelu a nastavte **Root Directory: `web`**,
-   Framework: Next.js, Node.js 24.
-2. Připojte PostgreSQL (například prostřednictvím Vercel Marketplace). Nastavte
-   `DATABASE_URL` na pooled URL vhodnou pro serverless provoz. TLS řešte pomocí
-   doporučeného connection stringu poskytovatele; aplikace nevypíná ověřování TLS.
-3. Do Environment Variables přidejte `APP_ORIGIN` (např.
-   `https://vase-aplikace.vercel.app`), `SESSION_SECRET`, `APP_USERS_JSON`.
-   Pro preview používejte samostatnou databázi a odpovídající origin.
-4. Proveďte migrace z důvěryhodného prostředí s přístupem do databáze:
-   `npm run db:migrate`. Pro migrace můžete použít přímou URL místo pooleru.
-5. Standardní Build Command je `npm run build`; Vercel zajistí serverové funkce.
+Před přechodem zálohujte a zastavte desktopové zápisy. Import není synchronizace
+a desktop se sám nepřepne na PostgreSQL. Webové účty vytvořte zvlášť.
 
-V produkci mají cookies příznak Secure: používejte HTTPS. Serverové tajné údaje
-nikdy nepatří do proměnných `NEXT_PUBLIC_*`. Git tag je volitelný a nevaliduje se;
-při mělkém checkoutu bez tagů bude uvedeno „Není dostupný“. Commit může dodat
-Vercel přes `VERCEL_GIT_COMMIT_SHA`. Vercel nevyžaduje lokální `db` adresář.
+## Zálohování a obnova
 
-## Debian + systemd + nginx
+### Export z webu
 
-1. Připravte Node.js 24, PostgreSQL 17+, nginx a systémového uživatele `denik`.
-   Projekt umístěte do `/opt/provozni-denik/web` a nainstalujte závislosti přes `npm ci`.
-2. Konfiguraci uložte do `.env.local` pro migrace a do
-   `/etc/provozni-denik.env` pro systemd. Tajný konfigurační soubor omezte na root
-   (např. režim 600). Nastavte veřejný HTTPS `APP_ORIGIN`.
-3. Spusťte ručně:
+- CSV obsahuje všechny návštěvy, ne jen filtr, ale neobsahuje audit.
+- JSON záloha správce obsahuje návštěvy i audit z jedné read-only transakce.
+- JSON nezahrnuje účty ani konfiguraci a zatím nemá obnovu přes web.
 
-```sh
-npm run db:migrate
-npm run build
-npm run prepare:standalone
+### Úplná databázová záloha
+
+Použijte `pg_dump` s vlastním formátem archivu. Verzi nástroje volte pro server
+nebo podle jejich kompatibility. Windows, příklad PostgreSQL 17:
+
+```powershell
+New-Item -ItemType Directory -Force -Path backups
+& 'C:\Program Files\PostgreSQL\17\bin\pg_dump.exe' -h 127.0.0.1 -U denik -d denik -W -Fc -f '.\backups\denik.dump'
 ```
 
-4. Nainstalujte `deploy/provozni-denik.service` do `/etc/systemd/system/`,
-   upravte cestu k Node podle instalace a aktivujte službu přes systemctl.
-5. V nginx použijte `deploy/nginx.conf`, nastavte doménu a TLS certifikát.
-   Veřejný provoz přesměrujte na HTTPS. Node poslouchá na 127.0.0.1:3000;
-   proxy přepisuje X-Real-IP. Pokud před nginx přidáte další proxy, nakonfigurujte
-   důvěryhodné adresy, aby nebylo možné podvrhnout zdrojovou IP.
-
-Pro jednodušší provoz bez standalone balíčku lze použít `npm run start` s `.env.local`
-a reverzní proxy. Produkční build nevyžaduje dostupnou databázi; aplikace se
-k ní připojuje až při serverových požadavcích. Standardní build desktopové aplikace
-web nesestavuje a nepřesouvá.
-
-## Zálohy, obnova a hranice
-
-Webový JSON export je přenositelný snapshot evidence, nikoli úplná systémová záloha.
-Pro provozní zálohy PostgreSQL používejte `pg_dump`, nebo snapshoty/PITR poskytovatele,
-a ověřujte obnovu přes `pg_restore`. Obnovu JSON přes web neposkytujeme. JSON export
-neobsahuje účty, konfiguraci ani tabulky přihlašovacích limitů. Na Vercelu mohou
-velké CSV/JSON exporty narazit na limit velikosti odpovědi; pro velkou evidenci
-použijte databázové nástroje nebo později streamovaný export do object storage.
-
-Auditní SQL trigger brání UPDATE/DELETE přes běžné dotazy, ale vlastník databáze
-jej může vypnout. Nejde o neměnný kryptografický audit ani potvrzení souladu se
-zákonem. Výmaz, automatická retence, MFA, SSO, správa číselníků a stránkování
-velké evidence nejsou v této verzi implementované. Po odhlášení se cookie smaže;
-odcizená kopie podepsané relace je platná do expirace nebo změny hesla/role/tajemství.
-
-## Ověření bez buildu
+Debian:
 
 ```sh
-npm test
-npm run check
+mkdir -p backups
+pg_dump -h 127.0.0.1 -U denik -d denik -W -Fc -f backups/denik.dump
 ```
 
-Testy běží nad PGlite (skutečný PostgreSQL engine v paměti, ne produkční data)
-a kontrolují životní cyklus návštěvy, SQL triggery, rollback auditu, CSV, zálohu,
-session podpisy/expiraci, oprávnění, CSRF, přihlašovací limit a HTTP API.
-Kontrola `check` ověřuje syntaxi JS/JSX přes TypeScript; projekt nepoužívá přísné
-TypeScript typování. Integrační testy nenahrazují test na cílovém PostgreSQL/Vercelu.
+`-f` místo přesměrování chrání binární archiv před změnou kódování PowerShellem.
+Pro běžný provoz volte datované soubory a kopie mimo server. Zvlášť uchovejte
+chráněnou konfiguraci účtů a prostředí.
 
-Prohlížečové ověření (vývojový server, ukázkové API odpovědi, žádný produkční build):
+Obnovu ověřujte **do samostatné prázdné databáze**, například `denik_obnova`,
+nejprve vytvořené s vlastníkem `denik`:
 
-```sh
-npx playwright install chromium
-npm run test:ui
+```powershell
+& 'C:\Program Files\PostgreSQL\17\bin\pg_restore.exe' -h 127.0.0.1 -U denik -d denik_obnova -W --no-owner --exit-on-error '.\backups\denik.dump'
 ```
 
-Alternativně lze nastavit `PLAYWRIGHT_EXECUTABLE_PATH` na instalovaný Chrome/Edge.
-Test pokrývá formuláře příchodu a opravy, historii, odchod, přihlášení/odhlášení,
-hledání a mobilní šířku. Náhledy s ukázkovými daty ukládá do `web/docs/images`.
+Na Debianu použijte `pg_restore` se stejnými přepínači. Dump zahrnuje stav migrací;
+tabulky před obnovou nevytvářejte ručně. Externí databáze může poskytovat snapshoty/PITR.
 
-Oficiální podklady: [Next.js deployment](https://nextjs.org/docs/app/getting-started/deploying),
-[Vercel runtimes](https://vercel.com/docs/functions/runtimes),
-[Vercel storage](https://vercel.com/docs/storage).
+## Testy a údržba
+
+Po `npm ci` tyto kontroly nepotřebují běžící PostgreSQL ani provozní účty:
+
+```powershell
+npm.cmd test
+npm.cmd run check
+npm.cmd run format:check
+```
+
+Na Debianu použijte `npm` místo `npm.cmd`.
+
+- `test`: evidence, transakce, audit, API, role, přihlášení, migrace a import
+  nad dočasným PostgreSQL enginem PGlite.
+- `check`: kontrola syntaxe JS/JSX, nikoli plné přísné typování.
+- `format:check`: kontrola stylu; `npm run format` zdroje přeformátuje.
+
+Prohlížečové ověření:
+
+```powershell
+npx.cmd playwright install chromium
+npm.cmd run test:ui
+```
+
+Alternativně použijte již instalovaný Edge; cestu případně upravte:
+
+```powershell
+$env:PLAYWRIGHT_EXECUTABLE_PATH = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+npm.cmd run test:ui
+Remove-Item Env:PLAYWRIGHT_EXECUTABLE_PATH
+```
+
+Test spustí dev server na portu `3117` s ukázkovým API a uloží náhledy do
+`web/docs/images`. Jiný `next dev` stejného projektu předtím ukončete.
+Neprovádí produkční build ani zápisy do provozní databáze. Nenahrazuje ověření
+konkrétního cílového PostgreSQL/Vercelu.
+
+### Aktualizace aplikace
+
+1. Zálohujte databázi a konfiguraci.
+2. Při koordinovaném nasazení zastavte web, PostgreSQL nechte běžet.
+3. Aktualizujte zdroje, například `git pull`.
+4. V `web` proveďte `npm ci` a `npm run db:migrate`.
+5. Ve vývoji opět `npm run dev`.
+6. V produkci ručně `npm run build`, pro standalone také `prepare:standalone`,
+   pak restart služby.
+7. Ověřte přihlášení, evidenci a zápis s auditem.
+
+Vlastní `.env.local` a EnvironmentFile nepřepisujte ukázkou. Na Vercelu koordinujte
+migrace s nasazením, neprovádějte je při každém HTTP požadavku.
+Pro změny závislostí slouží `npm install` a verzování `package-lock.json`;
+pro běžnou instalaci podle zámku `npm ci`.
+
+## Řešení problémů
+
+| Projev                                | Co ověřit                                                                          |
+| ------------------------------------- | ---------------------------------------------------------------------------------- |
+| `node` či `npm.cmd` není rozpoznán    | Instalaci, `PATH`, znovu otevřený terminál a `Get-Command node, npm.cmd`.          |
+| Blokovaný `npm.ps1`                   | Použijte `npm.cmd` nebo `npx.cmd`, bez změny systémových zásad.                    |
+| `ENOENT ... package.json`             | Pracovní adresář musí být `web`.                                                   |
+| `ENOTFOUND registry.npmjs.org`        | DNS, internet, firemní proxy a npm registr.                                        |
+| `ECONNREFUSED` databáze               | Službu, host/port URL, případně stav kontejneru.                                   |
+| `password authentication failed`      | Databázové heslo, ne webové; ověřte přes `psql`.                                   |
+| Databáze neexistuje                   | Vytvoření databáze a její název v URL.                                             |
+| `relation visits does not exist`      | Proveďte migrace proti stejné databázi jako web.                                   |
+| `permission denied for schema public` | Vlastníka databáze a právo tvořit tabulky.                                         |
+| Přihlášení není nakonfigurované       | Neprázdný `APP_USERS_JSON`, skutečný `.env.local` bez `.txt`.                      |
+| Konfigurace účtů není platná          | Jedinečná jména, role, JSON a celé vygenerované hashe.                             |
+| Chybí bezpečný `SESSION_SECRET`       | Celý náhodný řetězec alespoň 32 znaků a restart.                                   |
+| Nesprávné jméno/heslo                 | Webový `username` a původní heslo, nikoli hash nebo PostgreSQL účet.               |
+| Příliš mnoho pokusů                   | Počkejte 15 minut, ověřte IP hlavičky proxy.                                       |
+| Nepovolený původ požadavku            | Přesnou shodu `APP_ORIGIN`, URL, schématu a portu.                                 |
+| Produkční přihlášení se neudrží       | HTTPS, Secure cookie, proxy a origin; pro místní HTTP použijte dev.                |
+| Obsazený port 3000                    | Ukončete příslušný server nebo změňte port i origin.                               |
+| Obsazený port 5432                    | Nativní PostgreSQL může kolidovat s Dockerem; vyberte variantu nebo upravte porty. |
+| Jiný `next dev` již běží              | Ukončete předchozí server stejného projektu přes `Ctrl+C`.                         |
+| Chybí produkční build                 | Před `start` musí úspěšně proběhnout ruční `build`.                                |
+| Import odmítá neprázdný cíl           | Import nepřepisuje existující evidenci.                                            |
+| Git tag není dostupný                 | Není součástí checkoutu; build to nezastaví.                                       |
+
+Obecné chyby kontrolujte v terminálu Next.js, na Debianu v
+`journalctl -u provozni-denik`, na Vercelu v logu Functions.
+Do hlášení chyb nevkládejte hesla, celé `DATABASE_URL`, tajemství ani `.env.local`.
+
+## Struktura a omezení
+
+```text
+web/
+├── app/                    # Stránky, styly, loading/error a HTTP API
+├── components/             # Přehled, formuláře a lazy dialogy
+├── lib/                    # Autentizace, pravidla, PostgreSQL, CSV a import
+├── db/migrations/          # Verzované SQL schéma
+├── db/postgres/            # Data místního Compose; mimo Git
+├── deploy/                 # Compose, systemd, nginx
+├── scripts/                # Migrace, hesla, metadata, import, UI test
+├── tests/                  # Automatické testy
+├── public/icon.png         # Ikona aplikace
+├── generated/              # Metadata z buildu
+├── .env.example            # Vzor konfigurace
+├── .env.local              # Vlastní konfigurace; mimo Git
+├── package.json
+└── package-lock.json
+```
+
+Nativní PostgreSQL ukládá fyzická data v datovém adresáři své služby,
+nikoli v `web/db/postgres`. Na Vercelu jsou u poskytovatele databáze.
+Aplikace vyžaduje Node backend; nestačí zkopírovat HTML na statický hosting
+nebo GitHub Pages.
+
+Vlastník databáze může změnit ochranný auditní trigger. Nejde o kryptograficky
+neměnný audit ani potvrzení právního souladu. Retence, MFA, SSO, číselníky,
+webová správa účtů, obnova JSON a stránkování velké evidence nejsou implementované.
+Velké CSV/JSON mohou narazit na limity Vercelu; pro velká data využijte databázové
+nástroje. Odhlášení maže cookie v prohlížeči; případná odcizená kopie platí do
+expirace nebo zneplatnění změnou hesla, role či tajemství.
+
+### Oficiální podklady
+
+- [Instalace Node.js a npm](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm/)
+- [PostgreSQL Windows instalátory](https://www.postgresql.org/download/windows/)
+- [Docker Desktop Windows](https://docs.docker.com/desktop/setup/install/windows-install/)
+- [Next.js deployment](https://nextjs.org/docs/app/getting-started/deploying)
+- [Next.js prostředí](https://nextjs.org/docs/app/guides/environment-variables)
+- [Vercel runtime](https://vercel.com/docs/functions/runtimes)
+- [PostgreSQL pg_dump](https://www.postgresql.org/docs/17/app-pgdump.html)
+- [PostgreSQL pg_restore](https://www.postgresql.org/docs/current/app-pgrestore.html)

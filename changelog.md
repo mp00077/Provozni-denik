@@ -6,6 +6,19 @@ vývoje v této konverzaci; datum změny se může lišit od data Git commitu.
 
 ## 2026-11-27
 
+### Instalační dokumentace webu
+
+- Rozšířen `web/README.md` o podrobný postup Windows/PowerShell: instalaci Node.js
+  a npm, nativní PostgreSQL, vytvoření databáze, `npm ci`, konfiguraci a první spuštění.
+- Popsána alternativa s Docker Desktop/WSL 2, uložení dat a rozdíl mezi
+  databázovým účtem a webovými operátory; doplněny tabulky závislostí a rolí.
+- Doplněno vytváření hashů a tajemství, přesné umístění `.env.local`, porty,
+  origin, produkční HTTPS, ruční build a lokální/síťový provoz ve Windows.
+- Rozpracovány instalace na Debianu, systemd, nginx/TLS, Vercel, migrace,
+  převod desktopových dat, PostgreSQL zálohy a obnova do samostatné databáze.
+- Přidány příkazy pro aktualizace, testy, formátování a přehled častých chyb
+  s konkrétními kontrolami. Ověřeny odkazy v obsahu a formátování dokumentace.
+
 ### Webová verze — Node.js a Next.js
 
 - Vytvořena samostatná aplikace v `web` (JavaScript/JSX, Next.js App Router,

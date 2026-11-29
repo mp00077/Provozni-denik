@@ -456,10 +456,15 @@ přes **HTTPS**, obvykle prostřednictvím reverzní proxy (IIS, nginx apod.).
 Pro místní HTTP vývoj použijte `npm.cmd run dev`. Proxy musí přepisovat
 `X-Real-IP`, aby správně fungoval přihlašovací limit.
 
-Aktuální `npm run start` naslouchá na `0.0.0.0`. Pro místní rozhraní místo něj:
+`npm run start` automaticky doplní statické soubory a metadata do standalone
+adresáře, načte `web/.env.local` a spustí `.next/standalone/server.js`.
+Výchozí adresa je `127.0.0.1:3000`. Build tento příkaz neprovádí.
+Nepoužívejte `next start`, protože projekt používá `output: 'standalone'`.
+Pro změnu adresy a portu nastavte v `.env.local` (nebo prostředí služby):
 
-```powershell
-node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
+```dotenv
+HOSTNAME=127.0.0.1
+PORT=3000
 ```
 
 Pro další stanice nastavte veřejný HTTPS `APP_ORIGIN`, proxy a firewall.
@@ -512,7 +517,7 @@ V adresáři `web` proveďte migrace a ruční build, potom spusťte server:
 ```powershell
 npm.cmd run db:migrate
 npm.cmd run build
-node node_modules/next/dist/bin/next start --hostname 127.0.0.1 --port 3000
+npm.cmd run start
 ```
 
 Terminál nechte běžet. Port `3000` ani PostgreSQL `5432` neotevírejte do internetu.
@@ -852,8 +857,8 @@ konkrétního cílového PostgreSQL serveru.
 3. Aktualizujte zdroje, například `git pull`.
 4. V `web` proveďte `npm ci` a `npm run db:migrate`.
 5. Ve vývoji opět `npm run dev`.
-6. V produkci ručně `npm run build`, pro standalone také `prepare:standalone`,
-   pak restart služby.
+6. V produkci ručně `npm run build`, potom `npm run start`. Při provozu přes
+   systemd spusťte po buildu `npm run prepare:standalone` a restartujte službu.
 7. Ověřte přihlášení, evidenci a zápis s auditem.
 
 Vlastní `.env.local` a EnvironmentFile nepřepisujte ukázkou. Migrace koordinujte s nasazením, neprovádějte je při každém HTTP požadavku.

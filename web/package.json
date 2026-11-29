@@ -10,7 +10,7 @@
     "dev": "next dev --hostname 127.0.0.1",
     "prebuild": "node scripts/build-info.mjs",
     "build": "next build",
-    "start": "next start --hostname 0.0.0.0",
+    "start": "node --env-file-if-exists=.env.local scripts/start.mjs",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "db:import-sqlite": "node --env-file-if-exists=.env.local scripts/import-sqlite.mjs",
     "user:hash": "node scripts/password.mjs",

@@ -4,6 +4,12 @@ Změny jsou řazené od nejnovějšího data. Datum odpovídá dni provedení zm
 v časovém pásmu Europe/Prague. Starší záznamy byly doplněny zpětně podle průběhu
 vývoje v této konverzaci; datum změny se může lišit od data Git commitu.
 
+## 2026-11-29
+
+- Webové `npm run start` spouští standalone server místo nekompatibilního `next start`, načítá `.env.local` a automaticky připravuje statické soubory a metadata. Výchozí naslouchání je `127.0.0.1:3000`, s možností nastavit `HOSTNAME` a `PORT`.
+- Příprava standalone používá cesty odvozené od umístění skriptu a při chybějícím buildu zobrazí pokyn k ručnímu sestavení. Návod pro Windows a aktualizace aplikace odpovídá tomuto spuštění.
+- Dva automatické testy ověřují chybějící build a spuštění s konfigurací, statickými soubory a metadaty na dočasné testovací aplikaci; oba prošly stejně jako kontrola TypeScriptu. Produkční build nebyl spuštěn.
+
 ## 2026-11-28
 
 - Do desktopu Python/PySide6 přidáno přihlášení, prvotní založení správce,

@@ -37,11 +37,19 @@ class MainWindow(QMainWindow):
         self.ui.searchEdit.textChanged.connect(self.filter)
         self.ui.openOnlyCheck.toggled.connect(self.filter)
         self.ui.aboutAction.triggered.connect(lambda checked=False: self.perform(self.about_dialog))
+        self.ui.usersAction.triggered.connect(lambda checked=False: self.perform(self.users_dialog))
+        self.ui.logoutAction.triggered.connect(self.logout)
+        self.ui.usersAction.setVisible(hasattr(identity, "require_roles") and self.allowed(("admin",)))
+        self.ui.logoutAction.setVisible(hasattr(identity, "require_roles"))
+        self.ui.arrivalButton.setEnabled(self.allowed(("admin", "operator")))
+        self.ui.backupButton.setEnabled(self.allowed(("admin",)))
         self.ui.visitsTable.selectionModel().selectionChanged.connect(self.update_actions)
         self.refresh()
 
     def perform(self, action):
         try:
+            if hasattr(self.identity, "require_roles"):
+                self.identity.require_roles()
             action()
         except ValidationError as error:
             QMessageBox.warning(self, "Kontrola záznamu", str(error))
@@ -80,9 +88,19 @@ class MainWindow(QMainWindow):
 
     def update_actions(self, *_):
         visit = self.selected()
-        self.ui.departureButton.setEnabled(visit is not None and visit.departed_at is None)
-        self.ui.correctButton.setEnabled(visit is not None)
+        write = self.allowed(("admin", "operator"))
+        self.ui.departureButton.setEnabled(write and visit is not None and visit.departed_at is None)
+        self.ui.correctButton.setEnabled(write and visit is not None)
         self.ui.historyButton.setEnabled(visit is not None)
+
+    def allowed(self, roles):
+        if not hasattr(self.identity, "require_roles"):
+            return True
+        try:
+            self.identity.require_roles(roles)
+            return True
+        except ValidationError:
+            return False
 
     def arrive(self):
         from provozni_denik.ui.dialogs.access_dialog import AccessDialog
@@ -117,6 +135,8 @@ class MainWindow(QMainWindow):
             self.start_task(lambda: export_csv(path, visits), "Export byl uložen.")
 
     def backup(self):
+        if hasattr(self.identity, "require_roles"):
+            self.identity.require_roles(("admin",))
         path, _ = QFileDialog.getSaveFileName(self, "Záloha databáze", "denik-zaloha.sqlite3", "SQLite (*.sqlite3)")
         if path:
             if Path(path).resolve() == self.config.database_path.resolve():
@@ -145,13 +165,13 @@ class MainWindow(QMainWindow):
     def task_finished(self, message):
         self.tasks.clear()
         self.ui.exportButton.setEnabled(True)
-        self.ui.backupButton.setEnabled(True)
+        self.ui.backupButton.setEnabled(self.allowed(("admin",)))
         QMessageBox.information(self, "Hotovo", message)
 
     def task_failed(self, message):
         self.tasks.clear()
         self.ui.exportButton.setEnabled(True)
-        self.ui.backupButton.setEnabled(True)
+        self.ui.backupButton.setEnabled(self.allowed(("admin",)))
         QMessageBox.critical(self, "Chyba", message)
 
     def settings_dialog(self):
@@ -161,6 +181,31 @@ class MainWindow(QMainWindow):
     def about_dialog(self):
         from provozni_denik.ui.dialogs.about_dialog import AboutDialog
         AboutDialog(self).exec()
+
+    def users_dialog(self):
+        from provozni_denik.ui.dialogs.users_dialog import UsersDialog
+        UsersDialog(self.identity, self).exec()
+
+    def logout(self):
+        if self.tasks:
+            QMessageBox.information(self, "Probíhá operace", "Počkejte na dokončení exportu nebo zálohy.")
+            return
+        from provozni_denik.ui.dialogs.login_dialog import LoginDialog
+        from PySide6.QtWidgets import QApplication
+        app = QApplication.instance()
+        app.setQuitOnLastWindowClosed(False)
+        self.identity.session = None
+        self.hide()
+        if LoginDialog(self.identity, self.config).exec() != QDialog.DialogCode.Accepted:
+            self.close()
+            app.quit()
+            return
+        self.ui.usersAction.setVisible(self.allowed(("admin",)))
+        self.ui.arrivalButton.setEnabled(self.allowed(("admin", "operator")))
+        self.ui.backupButton.setEnabled(self.allowed(("admin",)))
+        self.refresh()
+        self.show()
+        app.setQuitOnLastWindowClosed(True)
 
     def closeEvent(self, event):
         if self.tasks:

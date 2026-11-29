@@ -14,7 +14,7 @@ test('migrace schématu se aplikují právě jednou', async () => {
   try {
     await migrate(pool);
     await migrate(pool);
-    assert.equal((await pool.query('SELECT * FROM schema_migrations')).rows.length, 2);
+    assert.equal((await pool.query('SELECT * FROM schema_migrations')).rows.length, 3);
     assert.equal((await pool.query('SELECT * FROM visits')).rows.length, 0);
   } finally {
     await pool.end();

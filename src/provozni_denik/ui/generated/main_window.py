@@ -31,6 +31,10 @@ class Ui_MainWindow(object):
         self.aboutAction = QAction(MainWindow)
         self.aboutAction.setObjectName(u"aboutAction")
         self.aboutAction.setMenuRole(QAction.AboutRole)
+        self.usersAction = QAction(MainWindow)
+        self.usersAction.setObjectName(u"usersAction")
+        self.logoutAction = QAction(MainWindow)
+        self.logoutAction.setObjectName(u"logoutAction")
         self.centralwidget = QWidget(MainWindow)
         self.centralwidget.setObjectName(u"centralwidget")
         self.layout = QVBoxLayout(self.centralwidget)
@@ -254,13 +258,18 @@ class Ui_MainWindow(object):
         self.menubar.setObjectName(u"menubar")
         self.helpMenu = QMenu(self.menubar)
         self.helpMenu.setObjectName(u"helpMenu")
+        self.accountMenu = QMenu(self.menubar)
+        self.accountMenu.setObjectName(u"accountMenu")
         MainWindow.setMenuBar(self.menubar)
         self.statusbar = QStatusBar(MainWindow)
         self.statusbar.setObjectName(u"statusbar")
         MainWindow.setStatusBar(self.statusbar)
 
         self.menubar.addAction(self.helpMenu.menuAction())
+        self.menubar.addAction(self.accountMenu.menuAction())
         self.helpMenu.addAction(self.aboutAction)
+        self.accountMenu.addAction(self.usersAction)
+        self.accountMenu.addAction(self.logoutAction)
 
         self.retranslateUi(MainWindow)
 
@@ -270,6 +279,8 @@ class Ui_MainWindow(object):
     def retranslateUi(self, MainWindow):
         MainWindow.setWindowTitle(QCoreApplication.translate("MainWindow", u"Provozn\u00ed den\u00edk \u2014 serverovna", None))
         self.aboutAction.setText(QCoreApplication.translate("MainWindow", u"O aplikaci\u2026", None))
+        self.usersAction.setText(QCoreApplication.translate("MainWindow", u"Spr\u00e1va u\u017eivatel\u016f\u2026", None))
+        self.logoutAction.setText(QCoreApplication.translate("MainWindow", u"Odhl\u00e1sit se", None))
         self.eyebrow.setText(QCoreApplication.translate("MainWindow", u"SPR\u00c1VA SERVEROVNY", None))
         self.eyebrow.setProperty(u"role", QCoreApplication.translate("MainWindow", u"eyebrow", None))
         self.heading.setText(QCoreApplication.translate("MainWindow", u"Provozn\u00ed den\u00edk", None))
@@ -309,5 +320,6 @@ class Ui_MainWindow(object):
         self.backupButton.setText(QCoreApplication.translate("MainWindow", u"Z\u00e1loha datab\u00e1ze", None))
         self.settingsButton.setText(QCoreApplication.translate("MainWindow", u"Nastaven\u00ed", None))
         self.helpMenu.setTitle(QCoreApplication.translate("MainWindow", u"N\u00e1pov\u011bda", None))
+        self.accountMenu.setTitle(QCoreApplication.translate("MainWindow", u"\u00da\u010det", None))
     # retranslateUi
 

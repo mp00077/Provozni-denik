@@ -1,0 +1,6 @@
+{
+  "active_directory": {
+    "url": "ldaps://dc01.firma.cz:636",
+    "ca_file": "certs/ad-ca.pem"
+  }
+}

@@ -4,6 +4,30 @@ Změny jsou řazené od nejnovějšího data. Datum odpovídá dni provedení zm
 v časovém pásmu Europe/Prague. Starší záznamy byly doplněny zpětně podle průběhu
 vývoje v této konverzaci; datum změny se může lišit od data Git commitu.
 
+## 2026-11-28
+
+- Do desktopu Python/PySide6 přidáno přihlášení, prvotní založení správce,
+  role admin/operator/auditor, odhlášení a správa lokálních i AD účtů.
+  SQLite migrace 002 zachovává původní návštěvy a audit; hesla jsou scrypt hashe.
+- Obě verze ověřují registrované AD UPN proti on-premis řadiči přes LDAPS
+  s kontrolou certifikátu, časovým limitem a bez ukládání doménových hesel.
+  Role jsou přiřazované v aplikaci; bez automatického SSO nebo synchronizace skupin.
+- Webová migrace 003 přidává typ ověření, UPN a revizi relace. Staré relace
+  vyžadují nové přihlášení; smazání a opětovné založení AD účtu neobnoví starou relaci.
+- Přidány knihovny ldap3 a ldapts, konfigurační příklady, CLI obnovy lokálního
+  desktopového hesla a testy rolí, LDAP chyb, migrací a dialogů správy uživatelů.
+- Odstraněny větve konfigurace a metadat pro Vercel. Web je určen pro vlastní
+  Windows/Debian servery; návody upraveny v README projektu, webu i ikon.
+- Doplněn společný návod `docs/active_directory.md` pro certifikáty, síť,
+  konfiguraci, registraci účtů, omezení relací a ověření u skutečného řadiče.
+- Zachovány lazy importy a ruční buildy. Přihlášení desktopu používá pracovní
+  vlákno s vlastním SQLite spojením, aby ověřování nezablokovalo GUI.
+- Doplněny Designer formuláře a oddělené záložky přehledu a vytvoření účtu,
+  aktualizovány náhledy oken a prohlížečový scénář registrace AD účtu.
+- Ověřeno odmítání prázdného hesla a nešifrovaného LDAP, kontrola důvěry TLS,
+  zneplatnění relací po resetu/smazání, role a zachování původní auditní historie.
+  Testy LDAPS používají náhrady řadiče; ověření konkrétní on-premis AD je na správci.
+
 ## 2026-11-27
 
 ### Veřejný přístup a správa uživatelů

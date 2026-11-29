@@ -118,7 +118,7 @@ class EvidenceTests(unittest.TestCase):
         self.arrive()
         other = connect(self.path)
         try:
-            self.assertEqual(other.execute("PRAGMA user_version").fetchone()[0], 1)
+            self.assertEqual(other.execute("PRAGMA user_version").fetchone()[0], 2)
             self.assertEqual(other.execute("SELECT COUNT(*) FROM visits").fetchone()[0], 1)
         finally:
             other.close()

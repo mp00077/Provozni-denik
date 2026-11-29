@@ -434,12 +434,29 @@
   </widget>
   <widget class="QMenuBar" name="menubar">
    <widget class="QMenu" name="helpMenu">
-    <property name="title"><string>Nápověda</string></property>
-    <addaction name="aboutAction"/>
+    <property name="title">
+     <string>Nápověda</string>
+    </property>
+    <addaction name="aboutAction" />
    </widget>
-   <addaction name="helpMenu"/>
+   <addaction name="helpMenu" />
+   <widget class="QMenu" name="accountMenu">
+    <property name="title">
+     <string>Účet</string>
+    </property>
+    <addaction name="usersAction" />
+    <addaction name="logoutAction" />
+   </widget>
+   <addaction name="accountMenu" />
   </widget>
-  <action name="aboutAction"><property name="text"><string>O aplikaci…</string></property><property name="menuRole"><enum>QAction::AboutRole</enum></property></action>
+  <action name="aboutAction">
+   <property name="text">
+    <string>O aplikaci…</string>
+   </property>
+   <property name="menuRole">
+    <enum>QAction::AboutRole</enum>
+   </property>
+  </action>
   <widget class="QStatusBar" name="statusbar" />
   <property name="minimumSize">
    <size>
@@ -447,6 +464,16 @@
     <height>680</height>
    </size>
   </property>
+  <action name="usersAction">
+   <property name="text">
+    <string>Správa uživatelů…</string>
+   </property>
+  </action>
+  <action name="logoutAction">
+   <property name="text">
+    <string>Odhlásit se</string>
+   </property>
+  </action>
  </widget>
  <resources />
  <connections />

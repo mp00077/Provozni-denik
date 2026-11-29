@@ -1,0 +1,249 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ui version="4.0">
+ <class>UsersDialog</class>
+ <widget class="QDialog" name="UsersDialog">
+  <property name="windowTitle">
+   <string>Správa uživatelů</string>
+  </property>
+  <property name="minimumSize">
+   <size>
+    <width>840</width>
+    <height>700</height>
+   </size>
+  </property>
+  <layout class="QVBoxLayout" name="layout">
+   <property name="spacing">
+    <number>16</number>
+   </property>
+   <property name="leftMargin">
+    <number>28</number>
+   </property>
+   <property name="rightMargin">
+    <number>28</number>
+   </property>
+   <property name="topMargin">
+    <number>28</number>
+   </property>
+   <property name="bottomMargin">
+    <number>28</number>
+   </property>
+   <item>
+    <widget class="QLabel" name="titleLabel">
+     <property name="text">
+      <string>Správa uživatelů</string>
+     </property>
+     <property name="role" stdset="0">
+      <string>title</string>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="descriptionLabel">
+     <property name="text">
+      <string>Lokální účty a propojení s Active Directory. Historie zůstává zachovaná.</string>
+     </property>
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QTabWidget" name="tabs">
+     <widget class="QWidget" name="listPage">
+      <attribute name="title">
+       <string>Uživatelské účty</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="listPageLayout">
+       <property name="spacing">
+        <number>14</number>
+       </property>
+       <item>
+        <widget class="QTableWidget" name="usersTable">
+         <property name="minimumHeight">
+          <number>165</number>
+         </property>
+         <property name="selectionBehavior">
+          <enum>QAbstractItemView::SelectRows</enum>
+         </property>
+         <property name="selectionMode">
+          <enum>QAbstractItemView::SingleSelection</enum>
+         </property>
+         <property name="editTriggers">
+          <set>QAbstractItemView::NoEditTriggers</set>
+         </property>
+        </widget>
+       </item>
+       <item>
+        <widget class="QPushButton" name="deleteButton">
+         <property name="text">
+          <string>Smazat vybraný účet</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+     <widget class="QWidget" name="createPage">
+      <attribute name="title">
+       <string>Nový uživatel</string>
+      </attribute>
+      <layout class="QVBoxLayout" name="createPageLayout">
+       <property name="spacing">
+        <number>14</number>
+       </property>
+       <item>
+        <layout class="QFormLayout" name="form">
+         <property name="verticalSpacing">
+          <number>10</number>
+         </property>
+         <item row="0" column="0">
+          <widget class="QLabel" name="usernameLabel">
+           <property name="text">
+            <string>Uživatelské jméno *</string>
+           </property>
+          </widget>
+         </item>
+         <item row="0" column="1">
+          <widget class="QLineEdit" name="usernameEdit">
+           <property name="maxLength">
+            <number>100</number>
+           </property>
+           <property name="minimumHeight">
+            <number>36</number>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="0">
+          <widget class="QLabel" name="nameLabel">
+           <property name="text">
+            <string>Zobrazované jméno</string>
+           </property>
+          </widget>
+         </item>
+         <item row="1" column="1">
+          <widget class="QLineEdit" name="nameEdit">
+           <property name="maxLength">
+            <number>150</number>
+           </property>
+           <property name="minimumHeight">
+            <number>36</number>
+           </property>
+          </widget>
+         </item>
+         <item row="2" column="0">
+          <widget class="QLabel" name="roleLabel">
+           <property name="text">
+            <string>Role</string>
+           </property>
+          </widget>
+         </item>
+         <item row="2" column="1">
+          <widget class="QComboBox" name="roleCombo" />
+         </item>
+         <item row="3" column="0">
+          <widget class="QLabel" name="providerLabel">
+           <property name="text">
+            <string>Ověření</string>
+           </property>
+          </widget>
+         </item>
+         <item row="3" column="1">
+          <widget class="QComboBox" name="providerCombo" />
+         </item>
+         <item row="4" column="0">
+          <widget class="QLabel" name="upnLabel">
+           <property name="text">
+            <string>AD UPN *</string>
+           </property>
+          </widget>
+         </item>
+         <item row="4" column="1">
+          <widget class="QLineEdit" name="upnEdit">
+           <property name="maxLength">
+            <number>254</number>
+           </property>
+           <property name="placeholderText">
+            <string>novak@firma.cz</string>
+           </property>
+           <property name="minimumHeight">
+            <number>36</number>
+           </property>
+          </widget>
+         </item>
+         <item row="5" column="0">
+          <widget class="QLabel" name="passwordLabel">
+           <property name="text">
+            <string>Lokální heslo *</string>
+           </property>
+          </widget>
+         </item>
+         <item row="5" column="1">
+          <widget class="QLineEdit" name="passwordEdit">
+           <property name="echoMode">
+            <enum>QLineEdit::Password</enum>
+           </property>
+           <property name="maxLength">
+            <number>1024</number>
+           </property>
+           <property name="minimumHeight">
+            <number>36</number>
+           </property>
+          </widget>
+         </item>
+         <item row="6" column="0">
+          <widget class="QLabel" name="confirmLabel">
+           <property name="text">
+            <string>Potvrzení hesla *</string>
+           </property>
+          </widget>
+         </item>
+         <item row="6" column="1">
+          <widget class="QLineEdit" name="confirmEdit">
+           <property name="echoMode">
+            <enum>QLineEdit::Password</enum>
+           </property>
+           <property name="maxLength">
+            <number>1024</number>
+           </property>
+           <property name="minimumHeight">
+            <number>36</number>
+           </property>
+          </widget>
+         </item>
+        </layout>
+       </item>
+       <item>
+        <widget class="QPushButton" name="createButton">
+         <property name="text">
+          <string>Vytvořit uživatele</string>
+         </property>
+         <property name="role" stdset="0">
+          <string>primary</string>
+         </property>
+        </widget>
+       </item>
+      </layout>
+     </widget>
+    </widget>
+   </item>
+   <item>
+    <widget class="QLabel" name="errorLabel">
+     <property name="wordWrap">
+      <bool>true</bool>
+     </property>
+     <property name="text">
+      <string />
+     </property>
+    </widget>
+   </item>
+   <item>
+    <widget class="QDialogButtonBox" name="buttonBox">
+     <property name="standardButtons">
+      <set>QDialogButtonBox::Close</set>
+     </property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources />
+ <connections />
+</ui>

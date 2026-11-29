@@ -10,6 +10,7 @@ export default function UsersDialog({ currentUser, onClose }) {
     [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false),
     [deleting, setDeleting] = useState(null);
+  const [provider, setProvider] = useState('local');
   useEffect(() => {
     const controller = new AbortController();
     api('users', { signal: controller.signal })
@@ -24,7 +25,7 @@ export default function UsersDialog({ currentUser, onClose }) {
     if (busy) return;
     const form = event.currentTarget,
       input = new FormData(form);
-    if (input.get('password') !== input.get('confirmPassword')) {
+    if (provider === 'local' && input.get('password') !== input.get('confirmPassword')) {
       setError('Zadaná hesla se neshodují.');
       return;
     }
@@ -39,12 +40,15 @@ export default function UsersDialog({ currentUser, onClose }) {
           name: input.get('name'),
           role: input.get('role'),
           password: input.get('password'),
+          auth_provider: provider,
+          directory_upn: input.get('directory_upn'),
         },
       });
       setUsers((previous) =>
         [...previous, result.user].sort((a, b) => a.username.localeCompare(b.username, 'cs')),
       );
       form.reset();
+      setProvider('local');
       setNotice(`Uživatel ${result.user.username} byl vytvořen.`);
     } catch (error) {
       setError(error.message);
@@ -99,6 +103,11 @@ export default function UsersDialog({ currentUser, onClose }) {
                   <div>
                     <strong>{user.name}</strong>
                     <span className="muted small">
+                      {user.auth_provider === 'ad'
+                        ? `Active Directory · ${user.directory_upn}`
+                        : 'Lokální účet'}
+                    </span>
+                    <span className="muted small">
                       {user.username} · {roleNames[user.role]}
                       {user.username === currentUser.username ? ' · Váš účet' : ''}
                     </span>
@@ -140,7 +149,7 @@ export default function UsersDialog({ currentUser, onClose }) {
           <section className="new-user">
             <h3>Nový uživatel</h3>
             <p className="muted small">
-              Jméno účtu musí být jedinečné. Heslo zadejte nejméně na 12 znaků.
+              Jméno účtu musí být jedinečné. U AD účtu se heslo v aplikaci neukládá.
             </p>
             <form onSubmit={create}>
               <fieldset disabled={busy} className="form-fields">
@@ -172,27 +181,56 @@ export default function UsersDialog({ currentUser, onClose }) {
                   </select>
                 </label>
                 <label>
-                  Heslo *
-                  <input
-                    name="password"
-                    type="password"
-                    required
-                    minLength={12}
-                    maxLength={1024}
-                    autoComplete="new-password"
-                  />
+                  Ověření
+                  <select
+                    name="auth_provider"
+                    aria-label="Ověření"
+                    value={provider}
+                    onChange={(event) => setProvider(event.target.value)}
+                  >
+                    <option value="local">Lokální heslo</option>
+                    <option value="ad">Active Directory (LDAPS)</option>
+                  </select>
                 </label>
-                <label>
-                  Potvrzení hesla *
-                  <input
-                    name="confirmPassword"
-                    type="password"
-                    required
-                    minLength={12}
-                    maxLength={1024}
-                    autoComplete="new-password"
-                  />
-                </label>
+                {provider === 'ad' && (
+                  <label>
+                    AD UPN *
+                    <input
+                      name="directory_upn"
+                      type="text"
+                      required
+                      maxLength={254}
+                      placeholder="novak@firma.cz"
+                      autoComplete="off"
+                    />
+                  </label>
+                )}
+                {provider === 'local' && (
+                  <>
+                    <label>
+                      Heslo *
+                      <input
+                        name="password"
+                        type="password"
+                        required
+                        minLength={12}
+                        maxLength={1024}
+                        autoComplete="new-password"
+                      />
+                    </label>
+                    <label>
+                      Potvrzení hesla *
+                      <input
+                        name="confirmPassword"
+                        type="password"
+                        required
+                        minLength={12}
+                        maxLength={1024}
+                        autoComplete="new-password"
+                      />
+                    </label>
+                  </>
+                )}
                 <button className="primary" disabled={!users}>
                   {busy ? 'Ukládám…' : 'Vytvořit uživatele'}
                 </button>

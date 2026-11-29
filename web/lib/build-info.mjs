@@ -22,7 +22,7 @@ export async function buildInfo() {
       website: 'https://mp00077.github.io',
       builtAt: null,
       gitTag: built ? null : git('describe', '--tags', '--abbrev=0', 'HEAD'),
-      gitCommit: process.env.VERCEL_GIT_COMMIT_SHA || (built ? null : git('rev-parse', 'HEAD')),
+      gitCommit: built ? null : git('rev-parse', 'HEAD'),
       nodeVersion: process.version,
       version: '0.1.0',
     };

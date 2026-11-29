@@ -42,6 +42,11 @@ QMenu::item { padding: 8px 24px; }
 QMenu::item:selected { background: #dceff0; color: #124e52; }
 QProgressBar { background: #dfe9ef; border: none; border-radius: 4px; max-height: 8px; min-height: 8px; }
 QProgressBar::chunk { background: #087f83; border-radius: 4px; }
+QComboBox { background: white; border: 1px solid #ccd7e4; border-radius: 7px; padding: 8px 12px; min-height: 20px; }
+QComboBox QAbstractItemView { background: white; selection-background-color: #dceff0; selection-color: #124e52; }
+QTabWidget::pane { background: white; border: 1px solid #dfe6ef; border-radius: 7px; padding: 12px; }
+QTabBar::tab { background: #eaf0f6; padding: 10px 18px; border: 1px solid #dfe6ef; border-bottom: none; }
+QTabBar::tab:selected { background: white; color: #087f83; font-weight: 600; }
 """
 
 

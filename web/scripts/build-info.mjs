@@ -20,7 +20,7 @@ await writeFile(
       website: 'https://mp00077.github.io',
       builtAt: new Date().toISOString(),
       gitTag,
-      gitCommit: process.env.VERCEL_GIT_COMMIT_SHA || git('rev-parse', 'HEAD'),
+      gitCommit: git('rev-parse', 'HEAD'),
       nodeVersion: process.version,
       version: gitTag || 'bez verze',
     },

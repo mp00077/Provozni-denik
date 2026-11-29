@@ -77,7 +77,7 @@ export async function getAccount(pool, name) {
   return (
     (
       await pool.query(
-        'SELECT username,name,role,password_hash AS "passwordHash" FROM app_users WHERE username=$1',
+        'SELECT username,name,role,auth_provider,directory_upn,session_revision,password_hash AS "passwordHash" FROM app_users WHERE username=$1',
         [name],
       )
     ).rows[0] || null
@@ -88,14 +88,21 @@ export function createAccounts(pool) {
     async list() {
       await ensureAccounts(pool);
       return (
-        await pool.query('SELECT username,name,role,created_at FROM app_users ORDER BY username')
+        await pool.query(
+          'SELECT username,name,role,auth_provider,directory_upn,created_at FROM app_users ORDER BY username',
+        )
       ).rows;
     },
     async create(input, actor) {
       const name = username(input.username),
         display = text(input.name || name, 'Jméno', 150),
         userRole = role(input.role);
-      const hash = await hashPassword(input.password);
+      const provider = input.auth_provider ?? 'local';
+      if (!['local', 'ad'].includes(provider)) throw new AppError('Neplatný způsob ověření.');
+      const upn = provider === 'ad' ? text(input.directory_upn, 'AD UPN', 254).toLowerCase() : null;
+      if (upn && !/^[^@\s\x00]+@[^@\s\x00]+$/.test(upn))
+        throw new AppError('Zadejte AD UPN, například novak@firma.cz.');
+      const hash = provider === 'local' ? await hashPassword(input.password) : null;
       await ensureAccounts(pool);
       try {
         return await transaction(pool, async (client) => {
@@ -103,17 +110,28 @@ export function createAccounts(pool) {
           const {
             rows: [user],
           } = await client.query(
-            'INSERT INTO app_users(username,name,role,password_hash) VALUES($1,$2,$3,$4) RETURNING username,name,role,created_at',
-            [name, display, userRole, hash],
+            'INSERT INTO app_users(username,name,role,password_hash,auth_provider,directory_upn) VALUES($1,$2,$3,$4,$5,$6) RETURNING username,name,role,auth_provider,directory_upn,created_at',
+            [name, display, userRole, hash, provider, upn],
           );
           await client.query(
             'INSERT INTO user_events(username,actor,event_type,details) VALUES($1,$2,$3,$4)',
-            [name, actor, 'created', JSON.stringify({ name: display, role: userRole })],
+            [
+              name,
+              actor,
+              'created',
+              JSON.stringify({
+                name: display,
+                role: userRole,
+                auth_provider: provider,
+                directory_upn: upn,
+              }),
+            ],
           );
           return user;
         });
       } catch (error) {
-        if (error.code === '23505') throw new AppError('Uživatelské jméno již existuje.', 409);
+        if (error.code === '23505')
+          throw new AppError('Uživatelské jméno nebo AD UPN již existuje.', 409);
         throw error;
       }
     },
@@ -149,10 +167,11 @@ export function createAccounts(pool) {
       const hash = await hashPassword(password);
       return transaction(pool, async (client) => {
         const result = await client.query(
-          'UPDATE app_users SET password_hash=$1 WHERE username=$2',
+          "UPDATE app_users SET password_hash=$1,session_revision=gen_random_uuid()::text WHERE username=$2 AND auth_provider='local'",
           [hash, name],
         );
-        if (!result.rowCount) throw new AppError('Uživatel nebyl nalezen.', 404);
+        if (!result.rowCount)
+          throw new AppError('Lokální uživatel nebyl nalezen. AD heslo změňte v doméně.', 404);
         await client.query(
           'INSERT INTO user_events(username,actor,event_type,details) VALUES($1,$2,$3,$4)',
           [name, 'server-admin', 'password_reset', '{}'],

@@ -1,5 +1,10 @@
 # Nativní build
 
+Desktop má lokální/AD přihlášení a Designer formuláře pro login a správu účtů.
+Závislost `ldap3`, nové lazy dialogy a SQL migrace jsou zahrnuté v balení.
+Instalace potřebuje vlastní `config.json` a případný externí CA PEM soubor.
+Ty nejsou automaticky přibalené. LDAPS ověřte proti vlastnímu řadiči.
+
 Build spouští uživatel ručně: `python scripts/build.py`.
 Použijte prostředí s nainstalovanými závislostmi `pip install -e ".[build]"`.
 Po zjištění volitelného Git tagu skript odstraní celý existující adresář `build`

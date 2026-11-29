@@ -10,7 +10,13 @@ class AccessService:
         self.identity = identity
 
     def list_visits(self):
+        if hasattr(self.identity, "require_roles"):
+            self.identity.require_roles()
         return self.repository.list_visits()
+
+    def _write_permission(self):
+        if hasattr(self.identity, "require_roles"):
+            self.identity.require_roles(("admin", "operator"))
 
     def _fields(self, person, room, purpose, escort):
         if len(escort.strip()) > 150:
@@ -19,13 +25,16 @@ class AccessService:
                 required(purpose, "Účel", 1000), escort.strip())
 
     def arrive(self, person, room, purpose, escort=""):
+        self._write_permission()
         return self.repository.arrive(*self._fields(person, room, purpose, escort),
                                       required(self.identity.current_actor(), "Operátor"))
 
     def depart(self, visit_id):
+        self._write_permission()
         self.repository.depart(visit_id, required(self.identity.current_actor(), "Operátor"))
 
     def correct(self, visit_id, person, room, purpose, escort, reason):
+        self._write_permission()
         self.repository.correct(visit_id, *self._fields(person, room, purpose, escort),
                                 required(self.identity.current_actor(), "Operátor"),
                                 required(reason, "Důvod opravy", 1000))

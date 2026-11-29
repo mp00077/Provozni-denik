@@ -102,6 +102,8 @@ try {
         username: input.username,
         name: input.name || input.username,
         role: input.role,
+        auth_provider: input.auth_provider || 'local',
+        directory_upn: input.directory_upn || null,
       };
       users.push(account);
       data = { user: account };
@@ -221,6 +223,14 @@ try {
   await page.getByRole('button', { name: 'Smazat účet novy', exact: true }).click();
   await page.getByRole('button', { name: 'Potvrdit smazání', exact: true }).click();
   await page.getByText('Uživatel novy byl smazán.', { exact: true }).waitFor();
+  await page.getByLabel('Ověření', { exact: true }).selectOption('ad');
+  await page.getByLabel('Uživatelské jméno *', { exact: true }).fill('novak-ad');
+  await page.getByLabel('AD UPN *', { exact: true }).fill('novak@firma.cz');
+  assert.equal(await page.getByLabel('Heslo *', { exact: true }).count(), 0);
+  await page.getByRole('button', { name: 'Vytvořit uživatele', exact: true }).click();
+  await page.getByText('Uživatel novak-ad byl vytvořen.', { exact: true }).waitFor();
+  await page.getByText('Active Directory · novak@firma.cz', { exact: true }).waitFor();
+  await page.screenshot({ path: 'docs/images/users-ad.png', fullPage: true });
   await page.getByRole('button', { name: 'Zavřít', exact: true }).click();
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), false);

@@ -19,5 +19,9 @@ přes běžné SQL, oddělení technických logů, konzistentní ruční zálohy
 CSV buněk proti běžným vzorcům. Technické logy mohou při výjimkách obsahovat
 diagnostické údaje; jejich přístup a dobu uchování je třeba spravovat.
 
-Identita OS není samostatně ověřené přihlášení do aplikace. Lokální vlastník
-databáze může soubor změnit. Aplikace zatím neposkytuje deklaraci právního souladu.
+Obě verze mají přihlášení, role a správu účtů. Python ukládá účty do SQLite,
+Node do PostgreSQL. Lokální hesla jsou scrypt hashe, AD účty ukládají UPN a roli.
+Doménové ověření vyžaduje LDAPS s důvěryhodným certifikátem.
+Vlastník databáze ji může změnit; nejde o ochranu před vlastníkem.
+Aplikace neposkytuje deklaraci právního souladu. Omezení a ověření u řadiče:
+[Active Directory](active_directory.md).

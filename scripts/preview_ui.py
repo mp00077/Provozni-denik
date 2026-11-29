@@ -27,6 +27,9 @@ def main():
     from provozni_denik.ui.dialogs.settings_dialog import SettingsDialog
     from provozni_denik.ui.dialogs.about_dialog import AboutDialog
     from provozni_denik.ui.windows.startup_window import StartupWindow
+    from provozni_denik.ui.dialogs.login_dialog import LoginDialog
+    from provozni_denik.ui.dialogs.users_dialog import UsersDialog
+    from provozni_denik.services.user_service import UserService
 
     class Identity:
         def current_actor(self):
@@ -53,7 +56,16 @@ def main():
         connection = connect(config.database_path)
         try:
             repository = SqliteVisitRepository(connection)
-            identity = Identity()
+            identity = UserService(connection)
+            setup = LoginDialog(identity, config)
+            setup.show()
+            app.processEvents()
+            setup.grab().save(str(output / "setup.png"))
+            setup.close()
+            identity.create("admin", "Ukázkový správce", "admin", "preview-admin-password", initial=True)
+            identity.activate(identity.authenticate("admin", "preview-admin-password"))
+            identity.create("novak", "Jan Novák", "operator", auth_provider="ad", directory_upn="novak@firma.cz")
+            identity.create("auditor", "Auditor", "auditor", "preview-auditor-password")
             access = AccessService(repository, identity)
             first = access.arrive("Jan Novák", "Serverovna A", "Pravidelná kontrola infrastruktury")
             access.arrive("Petra Svobodová", "Serverovna A", "Výměna síťového prvku", "Jan Novák")
@@ -66,14 +78,19 @@ def main():
             window.settings = settings
             dialogs = [AccessDialog(access, default_room="Serverovna A"),
                        HistoryDialog(repository.audit(first)),
-                       SettingsDialog(config, identity.current_actor(), settings), AboutDialog()]
-            for widget, name in zip([window, *dialogs], ["main", "arrival", "history", "settings", "about"]):
+                       SettingsDialog(config, identity.current_actor(), settings), AboutDialog(),
+                       LoginDialog(identity, config), UsersDialog(identity)]
+            for widget, name in zip([window, *dialogs], ["main", "arrival", "history", "settings", "about", "login", "users"]):
                 widget.show()
                 app.processEvents()
                 if widget is window:
                     window.ui.visitsTable.selectRow(0)
                     app.processEvents()
                 widget.grab().save(str(output / f"{name}.png"))
+                if name == "users":
+                    widget.ui.tabs.setCurrentIndex(1)
+                    app.processEvents()
+                    widget.grab().save(str(output / "users-create.png"))
                 widget.hide()
             window.resize(window.minimumSize())
             window.show()

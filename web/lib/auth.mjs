@@ -16,10 +16,17 @@ function sign(value) {
   return createHmac('sha256', secret()).update(value).digest('base64url');
 }
 function fingerprint(user) {
-  return sign(`${user.username}\0${user.passwordHash}\0${user.role}`);
+  return sign(
+    `${user.username}\0${user.passwordHash}\0${user.role}\0${user.auth_provider}\0${user.directory_upn}\0${user.session_revision}`,
+  );
 }
 export function publicUser(user) {
-  return { username: user.username, name: user.name || user.username, role: user.role };
+  return {
+    username: user.username,
+    name: user.name || user.username,
+    role: user.role,
+    auth_provider: user.auth_provider,
+  };
 }
 export function createSession(user, now = Date.now()) {
   const payload = Buffer.from(
@@ -69,7 +76,7 @@ export function checkOrigin(request) {
   if (origin !== new URL(expected).origin)
     throw new AppError('Požadavek pochází z nepovoleného webu.', 403);
 }
-export async function login(pool, username, password, address = 'unknown') {
+export async function login(pool, username, password, address = 'unknown', directoryVerifier) {
   await ensureAccounts(pool);
   secret();
   if (
@@ -79,7 +86,7 @@ export async function login(pool, username, password, address = 'unknown') {
     password.length > 1024
   )
     throw new AppError('Nesprávné jméno nebo heslo.', 401);
-  // PostgreSQL zajišťuje společný limit i mezi serverless instancemi.
+  // PostgreSQL zajišťuje společný limit mezi procesy serveru.
   for (const identity of [`user:${username}`, `ip:${address}`]) {
     const key = sign(identity);
     const {
@@ -98,7 +105,11 @@ export async function login(pool, username, password, address = 'unknown') {
   const user = await getAccount(pool, username);
   // Stejná náročná operace i pro neznámé uživatelské jméno.
   const dummyHash = 'scrypt:' + '0'.repeat(32) + ':' + '0'.repeat(128);
-  const valid = await verifyPassword(password, user?.passwordHash || dummyHash);
+  let valid;
+  if (user?.auth_provider === 'ad') {
+    const { authenticateAD } = await import('./active-directory.mjs');
+    valid = await (directoryVerifier || authenticateAD)(user.directory_upn, password);
+  } else valid = await verifyPassword(password, user?.passwordHash || dummyHash);
   if (!user || !valid) throw new AppError('Nesprávné jméno nebo heslo.', 401);
   return { user: publicUser(user), token: createSession(user) };
 }

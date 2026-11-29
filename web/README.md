@@ -5,7 +5,7 @@ Zdrojový kód je JavaScript/JSX. Python a PySide6 nejsou pro web potřeba;
 desktopová verze v nadřazeném adresáři zůstává nezávislá.
 
 Návod popisuje instalaci závislostí, spuštění ve Windows, provoz na Debianu
-i nasazení na Vercel. Build spouští uživatel ručně.
+a samostatný server na Windows nebo Debianu. Build spouští uživatel ručně.
 
 ## Obsah
 
@@ -14,11 +14,11 @@ i nasazení na Vercel. Build spouští uživatel ručně.
 - [Windows: instalace a první spuštění](#windows-instalace-a-první-spuštění)
 - [Konfigurace a účty](#konfigurace-a-účty)
 - [Správa uživatelů v aplikaci](#správa-uživatelů-v-aplikaci)
+- [Active Directory on-premis](#active-directory-on-premis)
 - [Windows: alternativa s Dockerem](#windows-alternativa-s-dockerem)
 - [Build a produkční spuštění](#build-a-produkční-spuštění)
 - [Veřejná IP a název serveru ve Windows](#veřejná-ip-a-název-serveru-ve-windows)
 - [Debian: instalace a služba](#debian-instalace-a-služba)
-- [Nasazení na Vercel](#nasazení-na-vercel)
 - [Import desktopových dat](#import-desktopových-dat)
 - [Zálohování a obnova](#zálohování-a-obnova)
 - [Testy a údržba](#testy-a-údržba)
@@ -79,6 +79,11 @@ Oficiální stažení: [Node.js](https://nodejs.org/en/download),
 Před buildem nevynechávejte vývojové závislosti. Prohlížeč Playwrightu se
 instaluje zvlášť až při potřebě prohlížečových testů. Next.js a React
 neinstalujte globálně.
+
+Pro Active Directory se navíc instaluje balíček **`ldapts`**. Je součástí
+`package-lock.json`, takže stačí standardní `npm ci`; pro lokální účty nemusíte
+konfiguraci AD vyplňovat. Server potřebuje síťový přístup k databázi a případně
+místnímu řadiči domény.
 
 ## Windows: instalace a první spuštění
 
@@ -306,11 +311,12 @@ Po aktualizaci zdrojů z adresáře `web` proveďte:
 npm.cmd run db:migrate
 ```
 
-Tím se doplní `002_users.sql`. Dosavadní návštěvy a audit se nemažou.
+Tím se doplní `002_users.sql` a `003_active_directory.sql`. Dosavadní návštěvy,
+audit a lokální účty se nemažou. Migrace 003 zneplatní staré relace; přihlaste se znovu.
 Dosavadní `APP_USERS_JSON` ponechte do prvního úspěšného přihlášení; účty se
 převezmou se stejnými jmény, rolemi a hashi. Převod může spustit také existující
 platná relace. V produkci následně ručně proveďte nový build a restart serveru;
-na Vercelu nasaďte novou verzi po migraci.
+na vlastním serveru restartujte službu.
 
 ### Vytvoření a smazání
 
@@ -339,6 +345,39 @@ npm.cmd run user:reset-password -- spravce
 Nové heslo zadejte do skryté výzvy. Změna ruší staré relace a nevyžaduje restart.
 Nástroj používejte v důvěryhodném serverovém prostředí; není veřejným webovým API.
 Na Debianu použijte stejný příkaz s `npm`.
+
+## Active Directory on-premis
+
+Účty mohou používat lokální heslo nebo ověření proti **Active Directory Domain
+Services na Windows Serveru on-premis**. Podporováno je přihlášení heslem přes
+LDAPS, nikoli automatické Windows SSO nebo Entra ID. Na Debianu platí stejný
+postup a server musí mít privátní síťový přístup k řadiči.
+
+1. Na řadiči připravte LDAPS s důvěryhodným certifikátem pro jeho FQDN.
+2. Do `.env.local` či EnvironmentFile nastavte:
+
+```dotenv
+AD_LDAP_URL=ldaps://dc01.firma.cz:636
+AD_CA_FILE=C:/Aplikace/ProvozniDenik/certs/ad-ca.pem
+```
+
+Na Debianu použijte například `/etc/provozni-denik/ad-ca.pem`. Jde o veřejný
+CA certifikát v PEM, nikoli privátní klíč řadiče. Soubor musí číst účet Node služby.
+Po změně konfigurace restartujte server.
+
+3. Ve **Správě uživatelů** vyberte ověření **Active Directory (LDAPS)**,
+   aplikační jméno, roli a UPN existujícího doménového uživatele, například
+   `novak@firma.cz`. Doménové heslo se při založení nezadává ani neukládá.
+4. Uživatel se přihlásí běžným formulářem aplikačním jménem a svým AD heslem.
+
+Role je aplikační oprávnění; nepřebírá se automaticky ze skupin AD. Smazání
+v aplikaci nemaže doménový účet. Při nedostupnosti AD není povolen lokální
+fallback pro AD účet, ale samostatný lokální správce se přihlásit může.
+Lokální reset hesla na AD účty neplatí; hesla měňte v doméně.
+
+Zákaz účtu pouze v AD nemusí ihned zrušit již vydanou osmihodinovou relaci.
+Pro okamžité odebrání přístupu smažte i aplikační účet. Podrobná dokumentace:
+[Active Directory](../docs/active_directory.md).
 
 ## Windows: alternativa s Dockerem
 
@@ -703,41 +742,6 @@ Doménu nahraďte skutečnou, nastavte přesměrování na HTTPS a ověřte `APP
 Pro interní doménu použijte interní CA podle pravidel organizace. Další proxy
 před nginx vyžaduje konfiguraci důvěryhodných adres pro správnou IP klienta.
 
-## Nasazení na Vercel
-
-Vercel Functions nemají trvalý zapisovatelný disk pro lokální SQLite.
-Použijte externí PostgreSQL, například přes Vercel Marketplace. Pro aplikaci
-vyberte pooled URL pro serverless, pro migrace případně přímou URL.
-TLS nastavte podle dokumentace poskytovatele.
-
-1. Importujte repozitář, nastavte **Root Directory: `web`**, framework **Next.js**
-   a Node.js **24**.
-2. Install Command může být `npm ci`, Build Command **`npm run build`**.
-   Output Directory ponechte výchozí, nenastavujte `dist`.
-3. Nastavte Environment Variables `DATABASE_URL`, `APP_ORIGIN`, `SESSION_SECRET`
-   a `APP_USERS_JSON`. Vkládejte jen hodnoty bez názvů proměnných a bez vnějších
-   shellových uvozovek; JSON je celé pole účtů.
-4. Origin má být skutečná adresa, například `https://vase-aplikace.vercel.app`.
-5. Proveďte migrace z důvěryhodného prostředí s přístupem do databáze.
-6. Spusťte nasazení a ověřte přihlášení a první návštěvu.
-
-Jednorázová migrace vzdálené databáze v lokálním PowerShellu:
-
-```powershell
-$env:DATABASE_URL = 'POSTGRESQL_URL_OD_POSKYTOVATELE'
-npm.cmd run db:migrate
-Remove-Item Env:DATABASE_URL
-```
-
-Zástupnou URL nahraďte skutečnou. Prostředí procesu má přednost před `.env.local`;
-po odstranění proměnné se CLI vrátí k souborové hodnotě.
-
-Preview nasazení potřebují vlastní databázi, tajemství a origin. Proměnlivé
-preview domény nejsou hromadně povolené. Změny prostředí vyžadují nové nasazení.
-Tajemství nedávejte do `NEXT_PUBLIC_*`. Git tag je volitelný, v mělkém checkoutu
-nemusí být dostupný; commit může dodat `VERCEL_GIT_COMMIT_SHA`.
-Na Vercelu nepotřebujete místní `db` adresář ani Docker.
-
 ## Import desktopových dat
 
 Nejprve připravte prázdnou PostgreSQL a proveďte migrace. Potom z `web`:
@@ -770,6 +774,8 @@ a desktop se sám nepřepne na PostgreSQL. Webové účty vytvořte zvlášť.
 - CSV obsahuje všechny návštěvy, ne jen filtr, ale neobsahuje audit.
 - JSON záloha správce obsahuje návštěvy i audit z jedné read-only transakce.
 - JSON nezahrnuje účty ani konfiguraci a zatím nemá obnovu přes web.
+- Úplný PostgreSQL dump zahrnuje účty, jejich hashe, AD mapování i audit správy
+  uživatelů. Chraňte jej jako citlivá data; certifikáty a prostředí zálohujte zvlášť.
 
 ### Úplná databázová záloha
 
@@ -837,7 +843,7 @@ Remove-Item Env:PLAYWRIGHT_EXECUTABLE_PATH
 Test spustí dev server na portu `3117` s ukázkovým API a uloží náhledy do
 `web/docs/images`. Jiný `next dev` stejného projektu předtím ukončete.
 Neprovádí produkční build ani zápisy do provozní databáze. Nenahrazuje ověření
-konkrétního cílového PostgreSQL/Vercelu.
+konkrétního cílového PostgreSQL serveru.
 
 ### Aktualizace aplikace
 
@@ -850,8 +856,7 @@ konkrétního cílového PostgreSQL/Vercelu.
    pak restart služby.
 7. Ověřte přihlášení, evidenci a zápis s auditem.
 
-Vlastní `.env.local` a EnvironmentFile nepřepisujte ukázkou. Na Vercelu koordinujte
-migrace s nasazením, neprovádějte je při každém HTTP požadavku.
+Vlastní `.env.local` a EnvironmentFile nepřepisujte ukázkou. Migrace koordinujte s nasazením, neprovádějte je při každém HTTP požadavku.
 Pro změny závislostí slouží `npm install` a verzování `package-lock.json`;
 pro běžnou instalaci podle zámku `npm ci`.
 
@@ -883,7 +888,7 @@ pro běžnou instalaci podle zámku `npm ci`.
 | Git tag není dostupný                 | Není součástí checkoutu; build to nezastaví.                                       |
 
 Obecné chyby kontrolujte v terminálu Next.js, na Debianu v
-`journalctl -u provozni-denik`, na Vercelu v logu Functions.
+`journalctl -u provozni-denik`, na Windows v terminálu Node nebo logu služby.
 Do hlášení chyb nevkládejte hesla, celé `DATABASE_URL`, tajemství ani `.env.local`.
 
 ## Struktura a omezení
@@ -907,15 +912,14 @@ web/
 ```
 
 Nativní PostgreSQL ukládá fyzická data v datovém adresáři své služby,
-nikoli v `web/db/postgres`. Na Vercelu jsou u poskytovatele databáze.
+nikoli v `web/db/postgres`. U vzdálené PostgreSQL jsou data na databázovém serveru.
 Aplikace vyžaduje Node backend; nestačí zkopírovat HTML na statický hosting
 nebo GitHub Pages.
 
 Vlastník databáze může změnit ochranný auditní trigger. Nejde o kryptograficky
 neměnný audit ani potvrzení právního souladu. Retence, MFA, SSO, číselníky,
 obnova JSON a stránkování velké evidence nejsou implementované.
-Velké CSV/JSON mohou narazit na limity Vercelu; pro velká data využijte databázové
-nástroje. Odhlášení maže cookie v prohlížeči; případná odcizená kopie platí do
+Pro velké CSV/JSON exporty zohledněte paměť a timeout reverzní proxy; pro rozsáhlé zálohy používejte databázové nástroje. Odhlášení maže cookie v prohlížeči; případná odcizená kopie platí do
 expirace nebo zneplatnění změnou hesla, role či tajemství.
 
 ### Oficiální podklady
@@ -925,6 +929,5 @@ expirace nebo zneplatnění změnou hesla, role či tajemství.
 - [Docker Desktop Windows](https://docs.docker.com/desktop/setup/install/windows-install/)
 - [Next.js deployment](https://nextjs.org/docs/app/getting-started/deploying)
 - [Next.js prostředí](https://nextjs.org/docs/app/guides/environment-variables)
-- [Vercel runtime](https://vercel.com/docs/functions/runtimes)
 - [PostgreSQL pg_dump](https://www.postgresql.org/docs/17/app-pgdump.html)
 - [PostgreSQL pg_restore](https://www.postgresql.org/docs/current/app-pgrestore.html)

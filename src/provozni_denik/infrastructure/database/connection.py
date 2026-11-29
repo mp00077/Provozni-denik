@@ -9,14 +9,17 @@ def connect(path: Path) -> sqlite3.Connection:
     connection.execute("PRAGMA foreign_keys = ON")
     connection.execute("PRAGMA journal_mode = WAL")
     version = connection.execute("PRAGMA user_version").fetchone()[0]
-    if version > 1:
+    if version > 2:
         connection.close()
         raise RuntimeError("Databáze pochází z novější verze aplikace.")
-    if version == 0:
-        migration = Path(__file__).parent / "migrations/001_initial.sql"
+    migrations = [(1, "001_initial.sql"), (2, "002_users.sql")]
+    for number, filename in migrations:
+        if version >= number:
+            continue
+        migration = Path(__file__).parent / "migrations" / filename
         try:
             connection.executescript("BEGIN IMMEDIATE;\n" + migration.read_text(encoding="utf-8")
-                                     + "\nPRAGMA user_version = 1;\nCOMMIT;")
+                                     + f"\nPRAGMA user_version = {number};\nCOMMIT;")
         except Exception:
             connection.rollback()
             connection.close()

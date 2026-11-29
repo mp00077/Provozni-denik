@@ -5,7 +5,7 @@ export async function importDesktop(pool, filename) {
   const { DatabaseSync } = await import('node:sqlite');
   const sqlite = new DatabaseSync(resolve(filename), { readOnly: true });
   try {
-    if (sqlite.prepare('PRAGMA user_version').get().user_version !== 1)
+    if (![1, 2].includes(sqlite.prepare('PRAGMA user_version').get().user_version))
       throw new Error('Nepodporovaná verze SQLite databáze.');
     sqlite.exec('BEGIN');
     const visits = sqlite.prepare('SELECT * FROM visits ORDER BY id').all();

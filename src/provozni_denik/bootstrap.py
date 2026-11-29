@@ -35,8 +35,12 @@ def main() -> int:
             try:
                 splash.set_status(next(steps))
             except StopIteration:
-                session.window.show()
                 splash.finish()
+                if not session.login():
+                    app.exit(0)
+                    return
+                session.open_window()
+                session.window.show()
                 app.setQuitOnLastWindowClosed(True)
                 return
             # Nechat Qt vykreslit stav před dalším krokem a lazy importy.

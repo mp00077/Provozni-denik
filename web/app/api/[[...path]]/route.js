@@ -50,10 +50,8 @@ async function handle(request) {
     if (method !== 'GET') checkOrigin(request);
     if (path === 'login' && method === 'POST') {
       const data = await body(request);
-      // Proxy musí přepisovat X-Real-IP; viz konfigurace nginx. Na Vercelu spravuje IP platforma.
-      const address = process.env.VERCEL
-        ? request.headers.get('x-vercel-forwarded-for')
-        : request.headers.get('x-real-ip');
+      // Reverzní proxy musí přepisovat X-Real-IP; Node naslouchá na loopbacku.
+      const address = request.headers.get('x-real-ip');
       const result = await login(getPool(), data.username, data.password, address || 'unknown');
       return json({ user: result.user }, 200, { 'Set-Cookie': cookie(result.token) });
     }

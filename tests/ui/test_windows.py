@@ -19,6 +19,9 @@ from provozni_denik.ui.windows.main_window import MainWindow
 from provozni_denik.ui.dialogs.access_dialog import AccessDialog
 from provozni_denik.ui.dialogs.history_dialog import HistoryDialog
 from provozni_denik.ui.dialogs.settings_dialog import SettingsDialog
+from provozni_denik.ui.dialogs.login_dialog import LoginDialog
+from provozni_denik.ui.dialogs.users_dialog import UsersDialog
+from provozni_denik.services.user_service import UserService
 from provozni_denik.ui.dialogs.about_dialog import AboutDialog
 from provozni_denik.application import ApplicationSession
 from provozni_denik.ui.windows.startup_window import StartupWindow
@@ -53,7 +56,10 @@ class WindowTests(unittest.TestCase):
             splash.set_status(next(steps))
             with self.assertRaises(StopIteration):
                 next(steps)
-            self.assertIsNotNone(session.window)
+            self.assertIsNone(session.window)
+            session.users.create("admin", "Správce", "admin", "test-admin-password", initial=True)
+            session.users.activate(session.users.authenticate("admin", "test-admin-password"))
+            session.open_window()
             self.assertFalse(session.window.isVisible())
             session.window.show()
             splash.finish()
@@ -65,11 +71,68 @@ class WindowTests(unittest.TestCase):
     def test_failed_startup_closes_database_connection(self):
         with tempfile.TemporaryDirectory() as directory:
             session = ApplicationSession(Config(Path(directory)))
+            list(session.initialize())
+            session.users.create("admin", "Správce", "admin", "test-admin-password", initial=True)
+            session.users.activate(session.users.authenticate("admin", "test-admin-password"))
             with patch("provozni_denik.ui.windows.main_window.MainWindow", side_effect=RuntimeError("init failed")):
                 with self.assertRaisesRegex(RuntimeError, "init failed"):
-                    list(session.initialize())
+                    session.open_window()
             self.assertIsNone(session.connection)
             self.assertIsNone(session.window)
+
+    def test_login_worker_and_desktop_user_management(self):
+        with tempfile.TemporaryDirectory() as directory:
+            config = Config(Path(directory))
+            connection = connect(config.database_path)
+            try:
+                users = UserService(connection)
+                login = LoginDialog(users, config)
+                login.ui.usernameEdit.setText("admin")
+                login.ui.passwordEdit.setText("admin-password-long")
+                login.ui.confirmEdit.setText("admin-password-long")
+                loop = QEventLoop()
+                timer = QTimer()
+                timer.setSingleShot(True)
+                timer.timeout.connect(loop.quit)
+                login.finished.connect(loop.quit)
+                login.submit()
+                timer.start(5000)
+                loop.exec()
+                timer.stop()
+                self.assertEqual(login.result(), login.DialogCode.Accepted)
+                self.assertEqual(users.current_actor(), "admin")
+                dialog = UsersDialog(users)
+                dialog.ui.usernameEdit.setText("operator")
+                dialog.ui.passwordEdit.setText("operator-password-long")
+                dialog.ui.confirmEdit.setText("operator-password-long")
+                dialog.create()
+                self.assertEqual(len(users.list_users()), 2)
+                dialog.ui.providerCombo.setCurrentIndex(1)
+                dialog.ui.usernameEdit.setText("novak")
+                dialog.ui.upnEdit.setText("novak@firma.cz")
+                dialog.create()
+                self.assertEqual(len(users.list_users()), 3)
+                self.assertEqual(users._get("novak")["auth_provider"], "ad")
+                row = next(index for index, user in enumerate(dialog.records) if user["username"] == "operator")
+                dialog.ui.usersTable.selectRow(row)
+                from PySide6.QtWidgets import QMessageBox
+                with patch("provozni_denik.ui.dialogs.users_dialog.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+                    dialog.remove()
+                self.assertEqual(len(users.list_users()), 2)
+                dialog.close()
+                login.close()
+                users.create("auditor", "Auditor", "auditor", "auditor-password-long")
+                auditor = UserService(connection)
+                auditor.activate(auditor.authenticate("auditor", "auditor-password-long"))
+                access = AccessService(SqliteVisitRepository(connection), auditor)
+                readonly = MainWindow(access, AuditService(SqliteVisitRepository(connection)), ExportService(access),
+                                      BackupService(connection, config.database_path), auditor, config)
+                self.assertFalse(readonly.ui.arrivalButton.isEnabled())
+                self.assertFalse(readonly.ui.backupButton.isEnabled())
+                self.assertFalse(readonly.ui.usersAction.isVisible())
+                readonly.close()
+            finally:
+                connection.close()
 
     def test_forms_save_filter_and_show_history(self):
         with tempfile.TemporaryDirectory() as directory:

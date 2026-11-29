@@ -9,7 +9,7 @@ import {
   checkOrigin,
   login,
 } from '../lib/auth.mjs';
-import { ensureAccounts } from '../lib/accounts.mjs';
+import { ensureAccounts, getAccount } from '../lib/accounts.mjs';
 import { testDatabase } from './support.mjs';
 
 test('účty, podpis relace, databázová identita, expirace a CSRF', async (t) => {
@@ -24,12 +24,13 @@ test('účty, podpis relace, databázová identita, expirace a CSRF', async (t) 
   ]);
   try {
     await ensureAccounts(pool);
+    const account = await getAccount(pool, 'operator');
     await t.test('scrypt hesla', async () => {
       assert.ok(await verifyPassword('silne-testovaci-heslo', passwordHash));
       assert.equal(await verifyPassword('spatne', passwordHash), false);
       await assert.rejects(hashPassword('kratke'));
     });
-    const token = createSession(user, 1000);
+    const token = createSession(account, 1000);
     await t.test('podvržená, expirovaná nebo upravená relace je odmítnuta', async () => {
       assert.equal((await readSession(token, 2000, pool)).username, 'operator');
       assert.equal(await readSession(token + 'x', 2000, pool), null);
@@ -39,7 +40,7 @@ test('účty, podpis relace, databázová identita, expirace a CSRF', async (t) 
       await pool.query("UPDATE app_users SET role='operator' WHERE username='operator'");
     });
     await t.test('server ověřuje roli a původ požadavku', async () => {
-      const current = createSession(user);
+      const current = createSession(account);
       const request = new Request('https://denik.example.cz/api/visits', {
         headers: { Cookie: `denik_session=${current}`, Origin: 'https://denik.example.cz' },
       });

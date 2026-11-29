@@ -1,5 +1,9 @@
 # Ikona Provozního deníku
 
+Ikonu sdílí desktopová aplikace Python/PySide6 a web Node.js/Next.js.
+Aktuální cíle provozu jsou Windows a Debian; návody k přihlášení a Active Directory
+jsou v [hlavním README](../../README.md) a [webovém README](../../web/README.md).
+
 Soubory: `app.png` (1024 px), `app.ico` (16–256 px), `app.icns` (macOS).
 Kopie PNG v `src/provozni_denik/ui/resources/icons/app.png` slouží za běhu Qt.
 Ikona byla vytvořena vestavěným nástrojem image_gen; PNG byla formátově převedena

@@ -16,5 +16,6 @@ Ruční změna časů, odstranění návštěvy a opětovné otevření uzavřen
 v první verzi dostupné. Příchod a odchod používají čas počítače.
 
 Verze schématu je v `PRAGMA user_version`. Nová databáze vzniká transakční migrací
-`001_initial.sql`. Novější neznámé schéma se odmítne. Budoucí verze musí doplnit
-sekvenční migrace a zálohu před změnou schématu.
+`001_initial.sql`, následně `002_users.sql` přidá účty, scrypt hashe, typ ověření,
+AD UPN, revize relací, limit pokusů a audit správy účtů. Aktuální verze SQLite
+je 2; novější neznámé schéma se odmítne. Před aktualizací vytvořte zálohu.

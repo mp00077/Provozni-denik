@@ -16,16 +16,33 @@ class ActiveDirectoryTests(unittest.TestCase):
             self.assertFalse(authenticate_ad("novak@firma.cz", "", {"url": "ldaps://dc.firma.cz:636"}))
             connection.assert_not_called()
 
-    def test_plain_ldap_is_rejected(self):
-        with self.assertRaises(ValidationError):
-            authenticate_ad("novak@firma.cz", "password", {"url": "ldap://dc.firma.cz"})
+    def test_plain_ldap_has_no_tls_and_ignores_ca(self):
+        connection = MagicMock()
+        connection.bind.return_value = True
+        for url, port in (("ldap://dc.firma.cz", 389), ("ldap://dc.firma.cz:1389", 1389)):
+            with self.subTest(url=url), patch("ldap3.Tls") as tls, patch("ldap3.Server") as server, patch("ldap3.Connection", return_value=connection) as factory:
+                self.assertTrue(authenticate_ad("novak@firma.cz", "password", {"url": url, "ca_file": "missing.pem"}))
+                tls.assert_not_called()
+                self.assertFalse(server.call_args.kwargs["use_ssl"])
+                self.assertEqual(server.call_args.kwargs["port"], port)
+                self.assertIsNone(server.call_args.kwargs["tls"])
+                self.assertFalse(factory.call_args.kwargs["auto_referrals"])
+                connection.start_tls.assert_not_called()
+        self.assertEqual(connection.unbind.call_count, 2)
+
+    def test_unsupported_url_is_rejected(self):
+        for url in ("https://dc.firma.cz", "ldap://user:password@dc.firma.cz", "ldap://dc.firma.cz/search"):
+            with self.subTest(url=url), self.assertRaises(ValidationError):
+                authenticate_ad("novak@firma.cz", "password", {"url": url})
 
     def test_validated_tls_no_referrals_and_cleanup(self):
         connection = MagicMock()
         connection.bind.return_value = True
-        with patch("ldap3.Tls") as tls, patch("ldap3.Server"), patch("ldap3.Connection", return_value=connection) as factory:
+        with patch("ldap3.Tls") as tls, patch("ldap3.Server") as server, patch("ldap3.Connection", return_value=connection) as factory:
             self.assertTrue(authenticate_ad("novak@firma.cz", "password", {"url": "ldaps://dc.firma.cz:636"}))
             self.assertEqual(tls.call_args.kwargs["validate"], ssl.CERT_REQUIRED)
+            self.assertTrue(server.call_args.kwargs["use_ssl"])
+            self.assertEqual(server.call_args.kwargs["port"], 636)
             self.assertFalse(factory.call_args.kwargs["auto_referrals"])
             connection.unbind.assert_called_once()
 

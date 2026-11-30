@@ -49,7 +49,7 @@ Přihlášení platí osm hodin a lze se odhlásit a přihlásit jiným účtem.
 - **Lokální účet:** správce zadá jméno, roli a heslo s potvrzením. V DB je jen scrypt hash.
 - **Active Directory:** správce zvolí tento typ ověření a UPN, například
   `novak@firma.cz`. Účet musí skutečně existovat v on-premis AD. Doménové heslo se
-  neukládá; při přihlášení se ověří přes LDAPS. Role je místní oprávnění aplikace.
+  neukládá; při přihlášení se ověří přes LDAP nebo LDAPS podle URL řadiče. Role je místní oprávnění aplikace.
 - Smazání ruší přístup a zachovává původní autory a audit. Vlastní účet ani posledního
   správce nelze smazat. Správa účtů se audituje bez hesel a hashů.
 - Účty desktopu a webu jsou nezávislé. Mohou používat stejné AD UPN, ale registrují
@@ -59,6 +59,12 @@ Pro desktop zkopírujte `config.example.json` jako `config.json` ke kořeni apli
 a nastavte URL řadiče a veřejný CA certifikát. Alternativou jsou proměnné
 `AD_LDAP_URL` a `AD_CA_FILE`. Podrobný návod pro obě verze:
 [Active Directory on-premis](docs/active_directory.md).
+
+Pro LDAP bez TLS nastavte `active_directory.url` na `ldap://dc01.firma.cz:389`
+(nebo `AD_LDAP_URL`, pokud URL není v JSON). CA certifikát se v tomto režimu
+nepoužívá. LDAP přenáší heslo bez ochrany TLS; používejte jej jen v chráněné síti.
+Řadič musí nešifrovaný simple bind povolovat. Automatický přechod z LDAPS na LDAP
+aplikace neprovádí. Po změně konfigurace ji restartujte.
 
 Zapomenuté **lokální** heslo obnoví správce s přístupem k databázi:
 

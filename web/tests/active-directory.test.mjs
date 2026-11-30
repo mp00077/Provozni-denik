@@ -5,7 +5,7 @@ import { testDatabase } from './support.mjs';
 import { createAccounts, ensureAccounts, getAccount } from '../lib/accounts.mjs';
 import { hashPassword, createSession, readSession, login } from '../lib/auth.mjs';
 
-test('LDAPS: zákaz anonymního/plain bindu, TLS, špatné heslo a bezpečné chyby', async () => {
+test('LDAP a LDAPS: transport, zákaz anonymního bindu, TLS a bezpečné chyby', async () => {
   process.env.AD_LDAP_URL = 'ldaps://dc.firma.cz:636';
   let unbound = 0;
   const factory = (options) => {
@@ -51,6 +51,35 @@ test('LDAPS: zákaz anonymního/plain bindu, TLS, špatné heslo a bezpečné ch
     (error) => error.status === 503 && !error.message.includes('secret-password'),
   );
   process.env.AD_LDAP_URL = 'ldap://dc.firma.cz';
+  const previousCa = process.env.AD_CA_FILE;
+  process.env.AD_CA_FILE = 'missing-ca-file.pem';
+  try {
+    for (const url of ['ldap://dc.firma.cz', 'ldap://dc.firma.cz:1389']) {
+      process.env.AD_LDAP_URL = url;
+      assert.equal(
+        await authenticateAD('novak@firma.cz', 'domain-password', (options) => {
+          assert.equal(options.url, new URL(url).href);
+          assert.equal(Object.hasOwn(options, 'tlsOptions'), false);
+          assert.equal(options.autoRebind, false);
+          return {
+            async bind(upn, password) {
+              assert.equal(upn, 'novak@firma.cz');
+              assert.equal(password, 'domain-password');
+            },
+            async unbind() {
+              unbound++;
+            },
+          };
+        }),
+        true,
+      );
+    }
+    assert.equal(unbound, 3);
+  } finally {
+    if (previousCa === undefined) delete process.env.AD_CA_FILE;
+    else process.env.AD_CA_FILE = previousCa;
+  }
+  process.env.AD_LDAP_URL = 'https://dc.firma.cz';
   await assert.rejects(authenticateAD('novak@firma.cz', 'domain-password', factory), {
     status: 503,
   });

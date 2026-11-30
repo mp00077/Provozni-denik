@@ -13,7 +13,7 @@ class UsersDialog(QDialog):
         for label, value in (("Operátor", "operator"), ("Auditor", "auditor"), ("Správce", "admin")):
             self.ui.roleCombo.addItem(label, value)
         self.ui.providerCombo.addItem("Lokální heslo", "local")
-        self.ui.providerCombo.addItem("Active Directory (LDAPS)", "ad")
+        self.ui.providerCombo.addItem("Active Directory (LDAP / LDAPS)", "ad")
         self.ui.providerCombo.currentIndexChanged.connect(self.provider_changed)
         self.ui.createButton.clicked.connect(self.create)
         self.ui.deleteButton.clicked.connect(self.remove)

@@ -1,6 +1,6 @@
 # Active Directory on-premis — Python a Node.js
 
-Obě aplikace podporují **interaktivní ověření heslem přes LDAPS** proti
+Obě aplikace podporují **interaktivní ověření heslem přes LDAP nebo LDAPS** proti
 Active Directory Domain Services na vlastním Windows Serveru. Fungují na Windows
 i Debianu. Nejde o Entra ID, cloudové přihlášení ani automatické Kerberos/NTLM SSO.
 Počítač nemusí být členem domény, ale musí mít DNS a síťový přístup k řadiči.
@@ -50,7 +50,7 @@ pokud příslušná hodnota není v JSON. Není-li `ca_file` nastavena, Python p
 systémovou důvěru. Doporučená explicitní cesta usnadňuje provoz na obou systémech.
 Po změně konfigurace restartujte aplikaci. Prvního správce vytvořte lokálně.
 
-V **Účet → Správa uživatelů** zvolte ověření **Active Directory (LDAPS)**,
+V **Účet → Správa uživatelů** zvolte ověření **Active Directory (LDAP / LDAPS)**,
 aplikační jméno (např. `novak`), UPN `novak@firma.cz` a roli.
 Lokální heslo se pro tento účet nezadává. Potom se odhlaste a přihlaste účtem
 `novak` s jeho doménovým heslem.
@@ -81,16 +81,51 @@ stejně jako prohlížeč, proto je explicitní PEM soubor nejpředvídatelněj�
 Bez `AD_CA_FILE` se použije standardní sada důvěry Node.js.
 Pro standalone je CA externí konfigurační soubor; musí existovat i v instalaci.
 
-V menu **Správa uživatelů** vyberte **Active Directory (LDAPS)**, doplňte UPN,
+V menu **Správa uživatelů** vyberte **Active Directory (LDAP / LDAPS)**, doplňte UPN,
 aplikační jméno a roli. AD účty nepřebírejte přes `APP_USERS_JSON`; ten slouží
 k prvotnímu založení lokálního správce. Po vytvoření se uživatel přihlásí stejným
 webovým formulářem, se svým aplikačním jménem a doménovým heslem.
 Web obsluhujte přes HTTPS, aby byl chráněný i úsek prohlížeč → aplikace.
 
+## LDAP bez TLS
+
+Režim pro všechny AD účty dané aplikace určuje schéma URL řadiče.
+Pro nešifrovaný LDAP nastavte desktopový `config.json`:
+
+```json
+{
+  "active_directory": {
+    "url": "ldap://dc01.firma.cz:389"
+  }
+}
+```
+
+Pro Node.js nastavte v `web/.env.local` nebo EnvironmentFile:
+
+```dotenv
+AD_LDAP_URL=ldap://dc01.firma.cz:389
+```
+
+Stejnou proměnnou může použít Python, pokud URL není nastavena v JSON.
+Výchozí porty jsou 389 pro LDAP a 636 pro LDAPS; lze zadat vlastní port.
+CA soubor se pro LDAP ignoruje a spojení se neupgraduje přes StartTLS.
+Po změně restartujte aplikaci či webovou službu. Nová migrace DB není potřeba.
+
+**LDAP bez TLS přenáší UPN a heslo bez šifrování na úseku aplikace → řadič.**
+Používejte jej pouze v chráněné síti či tunelu. HTTPS webu tento úsek nechrání.
+Řadič musí nešifrovaný simple bind povolovat; pokud jej odmítne kvůli zásadám
+podepisování LDAP, aplikace vrátí chybu ověření. Aplikace zásady AD nemění.
+Pro kontrolu dostupnosti použijte `Test-NetConnection dc01.firma.cz -Port 389`;
+poté ověřte přihlášení známým účtem. Preferovanou ukázkovou konfigurací zůstává LDAPS.
+
+Implementace odpovídá dokumentaci [ldap3](https://ldap3.readthedocs.io/en/latest/server.html)
+a [ldapts](https://github.com/ldapts/ldapts).
+
 ## Chování a omezení
 
-- Podporován je pouze `ldaps://`; nešifrovaný LDAP ani anonymní bind nejsou povoleny.
-  Ověřuje se důvěryhodnost certifikátu a jméno serveru. TLS kontrolu nevypínejte.
+- Podporovány jsou `ldap://` i `ldaps://`; anonymní bind není povolen.
+  LDAPS ověřuje důvěryhodnost certifikátu a jméno serveru. Při chybě LDAPS
+  se aplikace automaticky nepřepíná na nešifrovaný LDAP.
 - Bind probíhá pod **předem registrovaným UPN**. Aplikace nepotřebuje servisní
   účet, neprohledává celý adresář a nedělá žádné změny v AD.
 - Uživatel musí existovat v AD i v aplikační evidenci. Členství v doméně samo

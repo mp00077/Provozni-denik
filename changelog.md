@@ -6,6 +6,9 @@ vývoje v této konverzaci; datum změny se může lišit od data Git commitu.
 
 ## 2026-11-30
 
+- Ověřování AD v Pythonu i Node.js podporuje explicitní `ldap://` bez TLS s výchozím portem 389 i vlastní port; `ldaps://` zachovává ověření certifikátu. LDAP nepoužívá CA ani StartTLS a nedochází k automatickému přechodu z LDAPS. Výběr poskytovatele v obou rozhraních nyní uvádí LDAP / LDAPS.
+- Doplněny návody pro konfiguraci obou režimů, ukázka proměnných prostředí, informace o přenosu hesla bez TLS a požadavcích řadiče. Testy ověřují nešifrovaný transport, ignorování CA, vlastní port a zachování ochrany LDAPS.
+- Ověření změny LDAP: prošlo pět cílených Pythonových testů, dva webové testy AD a kontrola TypeScriptu. Testy používají náhrady LDAP klientů; připojení ke skutečnému řadiči nebylo ověřeno. Build nebyl spuštěn.
 - Pythonová i webová verze umožňují při zápisu příchodu a odchodu upravit datum a čas předvyplněné aktuálním okamžikem otevření dialogu. Python používá Qt pole s kalendářem a odchod potvrzuje ve vlastním formuláři.
 - Zvolené časy se ukládají v UTC, odchod před příchodem se odmítá bez zápisu návštěvy či auditu. Audit nadále uchovává skutečný okamžik zápisu odděleně od času návštěvy. Stávající databáze nevyžadují migraci.
 - Doplněny návody pro obě verze a testy ručních časů, časových pásem, neplatných hodnot, pořadí příchodu a odchodu, auditu a předvyplnění Qt formulářů. Produkční build nebyl spuštěn.

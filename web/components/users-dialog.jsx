@@ -189,7 +189,7 @@ export default function UsersDialog({ currentUser, onClose }) {
                     onChange={(event) => setProvider(event.target.value)}
                   >
                     <option value="local">Lokální heslo</option>
-                    <option value="ad">Active Directory (LDAPS)</option>
+                    <option value="ad">Active Directory (LDAP / LDAPS)</option>
                   </select>
                 </label>
                 {provider === 'ad' && (

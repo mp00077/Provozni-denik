@@ -350,7 +350,7 @@ Na Debianu použijte stejný příkaz s `npm`.
 
 Účty mohou používat lokální heslo nebo ověření proti **Active Directory Domain
 Services na Windows Serveru on-premis**. Podporováno je přihlášení heslem přes
-LDAPS, nikoli automatické Windows SSO nebo Entra ID. Na Debianu platí stejný
+LDAP nebo LDAPS, nikoli automatické Windows SSO nebo Entra ID. Na Debianu platí stejný
 postup a server musí mít privátní síťový přístup k řadiči.
 
 1. Na řadiči připravte LDAPS s důvěryhodným certifikátem pro jeho FQDN.
@@ -365,7 +365,12 @@ Na Debianu použijte například `/etc/provozni-denik/ad-ca.pem`. Jde o veřejn�
 CA certifikát v PEM, nikoli privátní klíč řadiče. Soubor musí číst účet Node služby.
 Po změně konfigurace restartujte server.
 
-3. Ve **Správě uživatelů** vyberte ověření **Active Directory (LDAPS)**,
+Pro připojení bez TLS použijte `AD_LDAP_URL=ldap://dc01.firma.cz:389`.
+`AD_CA_FILE` se pro LDAP ignoruje. Heslo se přenáší bez ochrany TLS; tento režim
+používejte jen v chráněné síti. Řadič musí nešifrovaný simple bind povolovat.
+Nedochází k automatickému přechodu z LDAPS na LDAP. Po změně restartujte server.
+
+3. Ve **Správě uživatelů** vyberte ověření **Active Directory (LDAP / LDAPS)**,
    aplikační jméno, roli a UPN existujícího doménového uživatele, například
    `novak@firma.cz`. Doménové heslo se při založení nezadává ani neukládá.
 4. Uživatel se přihlásí běžným formulářem aplikačním jménem a svým AD heslem.

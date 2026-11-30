@@ -146,6 +146,15 @@ a [ldapts](https://github.com/ldapts/ldapts).
 
 ## Ověření na místní síti
 
+Pokud přihlášení selže kvůli dostupnosti AD, obě aplikace zobrazí název řadiče,
+typ či kód chyby a diagnostickou zprávu knihovny nebo serveru. Například
+`ECONNREFUSED` označuje odmítnuté spojení, `ENOTFOUND` problém s DNS a
+`LDAP 8 strongerAuthRequired` požadavek řadiče na silnější ochranu spojení.
+Zprávy o certifikátu pomohou odhalit problém LDAPS. Zadané heslo se ve zprávě
+nahrazuje textem `[skryto]`; nezobrazuje se stack trace ani objekt spojení.
+Nesprávné přihlašovací údaje (LDAP 49) nadále vracejí standardní zamítnutí
+přihlášení. Chyba při odpojení nezakrývá původní příčinu selhání.
+
 Windows:
 
 ```powershell

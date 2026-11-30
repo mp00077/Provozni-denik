@@ -44,11 +44,14 @@ test('LDAP a LDAPS: transport, zákaz anonymního bindu, TLS a bezpečné chyby'
   await assert.rejects(
     authenticateAD('novak@firma.cz', 'domain-password', () => ({
       async bind() {
-        throw new Error('secret-password');
+        throw new Error('connection failed: domain-password');
       },
       async unbind() {},
     })),
-    (error) => error.status === 503 && !error.message.includes('secret-password'),
+    (error) =>
+      error.status === 503 &&
+      error.message.includes('connection failed') &&
+      !error.message.includes('domain-password'),
   );
   process.env.AD_LDAP_URL = 'ldap://dc.firma.cz';
   const previousCa = process.env.AD_CA_FILE;
@@ -83,6 +86,36 @@ test('LDAP a LDAPS: transport, zákaz anonymního bindu, TLS a bezpečné chyby'
   await assert.rejects(authenticateAD('novak@firma.cz', 'domain-password', factory), {
     status: 503,
   });
+});
+
+test('AD diagnostics include transport and LDAP errors without password disclosure', async () => {
+  process.env.AD_LDAP_URL = 'ldap://dc.firma.cz';
+  for (const [code, message] of [
+    ['ECONNREFUSED', 'connect refused'],
+    [8, 'strongerAuthRequired: signing required'],
+    ['CERT_HAS_EXPIRED', 'certificate has expired'],
+    ['ENOTFOUND', 'getaddrinfo failed'],
+  ]) {
+    await assert.rejects(
+      authenticateAD('novak@firma.cz', 'top-secret', () => ({
+        async bind() {
+          throw Object.assign(new Error(`${message}: top-secret`), { code });
+        },
+        async unbind() {
+          throw new Error('cleanup failed');
+        },
+      })),
+      (error) => {
+        assert.equal(error.status, 503);
+        assert.ok(error.message.includes(String(code)));
+        assert.ok(error.message.includes(message));
+        assert.ok(error.message.includes('dc.firma.cz'));
+        assert.ok(!error.message.includes('top-secret'));
+        assert.ok(!error.message.includes('cleanup failed'));
+        return true;
+      },
+    );
+  }
 });
 
 test('AD účet nemá hash, odmítá reset a nová registrace zneplatní starou relaci', async () => {

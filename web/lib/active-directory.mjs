@@ -1,6 +1,25 @@
 import { readFile } from 'node:fs/promises';
 import { AppError } from './errors.mjs';
 
+function errorDetail(error, password) {
+  const parts = [error?.name, error?.code, error?.message];
+  if (error?.cause && error.cause !== error) {
+    parts.push(error.cause.code, error.cause.message);
+  }
+  let detail = parts
+    .filter((value) => typeof value === 'string' || typeof value === 'number')
+    .join(': ');
+  for (const secret of [password, encodeURIComponent(password)].sort(
+    (a, b) => b.length - a.length,
+  )) {
+    if (secret) detail = detail.split(secret).join('[skryto]');
+  }
+  return detail
+    .replace(/(ldaps?:\/\/)[^\s/@]+@/gi, '$1[skryto]@')
+    .replace(/[\x00-\x1f\x7f]/g, ' ')
+    .slice(0, 1200);
+}
+
 export async function authenticateAD(upn, password, createClient) {
   if (typeof password !== 'string' || !password || password.length > 1024) return false;
   let url;
@@ -49,7 +68,7 @@ export async function authenticateAD(upn, password, createClient) {
   } catch (error) {
     if (error.code === 49 || error.name === 'InvalidCredentialsError') return false;
     throw new AppError(
-      'Ověření AD není dostupné. Zkontrolujte spojení, zásady řadiče a u LDAPS důvěryhodnost certifikátu.',
+      `Ověření AD selhalo (${url.hostname}): ${errorDetail(error, password)}`,
       503,
     );
   } finally {

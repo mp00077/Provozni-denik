@@ -1,5 +1,5 @@
 import logging
-from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot
+from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal, Slot, Qt
 from PySide6.QtWidgets import QDialog, QDialogButtonBox
 from provozni_denik.domain.errors import ValidationError
 from provozni_denik.ui.generated.login_dialog import Ui_LoginDialog
@@ -49,6 +49,7 @@ class LoginDialog(QDialog):
         super().__init__(parent)
         self.ui = Ui_LoginDialog()
         self.ui.setupUi(self)
+        self.ui.errorLabel.setTextFormat(Qt.TextFormat.PlainText)
         self.users, self.config = users, config
         self.initial = not users.has_users()
         self.busy = False

@@ -3,7 +3,19 @@ import os
 import ssl
 from pathlib import Path
 from urllib.parse import urlparse
+from urllib.parse import quote, quote_plus
+import re
 from provozni_denik.domain.errors import ValidationError
+
+
+def ad_error_detail(value, password):
+    text = str(value)
+    for secret in sorted({password, quote(password, safe=""), quote_plus(password)}, key=len, reverse=True):
+        if secret:
+            text = text.replace(secret, "[skryto]")
+    text = re.sub(r"(?i)(ldaps?://)[^\s/@]+@", r"\1[skryto]@", text)
+    text = re.sub(r"[\x00-\x1f\x7f]", " ", text)
+    return text[:1200]
 
 
 def authenticate_ad(upn: str, password: str, settings: dict | None = None) -> bool:
@@ -33,10 +45,18 @@ def authenticate_ad(upn: str, password: str, settings: dict | None = None) -> bo
                 return True
             if connection.result.get("result") == 49:
                 return False
-            raise ValidationError("Ověření AD není dostupné. Kontaktujte správce.")
+            result = connection.result or {}
+            detail = ad_error_detail(
+                f"LDAP {result.get('result', '?')} {result.get('description', '')}: "
+                f"{result.get('message', '')}", password)
+            raise ValidationError(f"Ověření AD selhalo ({parsed.hostname}): {detail}")
         finally:
-            connection.unbind()
+            try:
+                connection.unbind()
+            except Exception:
+                pass  # Chyba odpojení nesmí přepsat původní příčinu selhání bindu.
     except ValidationError:
         raise
-    except Exception:
-        raise ValidationError("Ověření AD není dostupné. Zkontrolujte spojení, zásady řadiče a u LDAPS důvěryhodnost certifikátu.") from None
+    except Exception as error:
+        detail = ad_error_detail(f"{type(error).__name__}: {error}", password)
+        raise ValidationError(f"Ověření AD selhalo ({parsed.hostname}): {detail}") from None

@@ -384,6 +384,9 @@ Zákaz účtu pouze v AD nemusí ihned zrušit již vydanou osmihodinovou relaci
 Pro okamžité odebrání přístupu smažte i aplikační účet. Podrobná dokumentace:
 [Active Directory](../docs/active_directory.md).
 
+Při nedostupnosti AD přihlašovací formulář zobrazí konkrétní typ/kód chyby
+spojení, TLS či LDAP a diagnostickou zprávu. Zadané heslo se maskuje.
+
 ## Windows: alternativa s Dockerem
 
 Docker **nahrazuje nativní instalaci PostgreSQL**, nikoli Node.js.

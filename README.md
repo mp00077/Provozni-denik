@@ -60,6 +60,9 @@ a nastavte URL řadiče a veřejný CA certifikát. Alternativou jsou proměnné
 `AD_LDAP_URL` a `AD_CA_FILE`. Podrobný návod pro obě verze:
 [Active Directory on-premis](docs/active_directory.md).
 
+Při nedostupnosti AD přihlašovací okno zobrazí konkrétní typ/kód chyby a zprávu
+LDAP klienta či řadiče. Zadané heslo se ve zprávě maskuje.
+
 Pro LDAP bez TLS nastavte `active_directory.url` na `ldap://dc01.firma.cz:389`
 (nebo `AD_LDAP_URL`, pokud URL není v JSON). CA certifikát se v tomto režimu
 nepoužívá. LDAP přenáší heslo bez ochrany TLS; používejte jej jen v chráněné síti.

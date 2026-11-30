@@ -6,6 +6,9 @@ vývoje v této konverzaci; datum změny se může lišit od data Git commitu.
 
 ## 2026-11-30
 
+- Pythonová i webová verze při nedostupnosti AD zobrazují konkrétní typ/kód chyby, řadič a diagnostickou zprávu spojení, TLS nebo LDAP výsledku. Zadané heslo a přihlašovací údaje v LDAP URL se maskují; délka zprávy je omezena. Chyba odpojení nezakrývá příčinu selhání. LDAP 49 zachovává standardní zamítnutí přihlášení.
+- Doplněn návod k diagnostice a testy konkrétních chyb spojení, DNS, certifikátu a požadavku na podepisování LDAP včetně maskování hesla a selhání odpojení.
+- Pro diagnostiku AD prošlo sedm Pythonových a tři webové testy i kontrola TypeScriptu; skutečný řadič nebyl dostupný k ověření. README obou verzí vysvětlují nové hlášení; Qt zobrazuje diagnostiku jako prostý text. Build nebyl spuštěn.
 - Ověřování AD v Pythonu i Node.js podporuje explicitní `ldap://` bez TLS s výchozím portem 389 i vlastní port; `ldaps://` zachovává ověření certifikátu. LDAP nepoužívá CA ani StartTLS a nedochází k automatickému přechodu z LDAPS. Výběr poskytovatele v obou rozhraních nyní uvádí LDAP / LDAPS.
 - Doplněny návody pro konfiguraci obou režimů, ukázka proměnných prostředí, informace o přenosu hesla bez TLS a požadavcích řadiče. Testy ověřují nešifrovaný transport, ignorování CA, vlastní port a zachování ochrany LDAPS.
 - Ověření změny LDAP: prošlo pět cílených Pythonových testů, dva webové testy AD a kontrola TypeScriptu. Testy používají náhrady LDAP klientů; připojení ke skutečnému řadiči nebylo ověřeno. Build nebyl spuštěn.

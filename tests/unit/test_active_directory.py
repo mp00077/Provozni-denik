@@ -56,3 +56,26 @@ class ActiveDirectoryTests(unittest.TestCase):
             with self.assertRaises(ValidationError) as caught:
                 authenticate_ad("novak@firma.cz", "password", {"url": "ldaps://dc.firma.cz"})
             self.assertNotIn("secret-password", str(caught.exception))
+
+    def test_ldap_result_includes_diagnostic_and_preserves_original_error(self):
+        connection = MagicMock()
+        connection.bind.return_value = False
+        connection.result = {"result": 8, "description": "strongerAuthRequired",
+                             "message": "Signing required; password=top-secret"}
+        connection.unbind.side_effect = RuntimeError("cleanup failed")
+        with patch("ldap3.Connection", return_value=connection):
+            with self.assertRaises(ValidationError) as caught:
+                authenticate_ad("novak@firma.cz", "top-secret", {"url": "ldap://dc.firma.cz"})
+        message = str(caught.exception)
+        self.assertIn("LDAP 8 strongerAuthRequired", message)
+        self.assertIn("Signing required", message)
+        self.assertNotIn("top-secret", message)
+        self.assertNotIn("cleanup failed", message)
+
+    def test_transport_details_are_visible_but_password_is_redacted(self):
+        with patch("ldap3.Connection", side_effect=OSError("connection refused: top-secret")):
+            with self.assertRaises(ValidationError) as caught:
+                authenticate_ad("novak@firma.cz", "top-secret", {"url": "ldap://dc.firma.cz"})
+        self.assertIn("OSError: connection refused", str(caught.exception))
+        self.assertIn("dc.firma.cz", str(caught.exception))
+        self.assertNotIn("top-secret", str(caught.exception))

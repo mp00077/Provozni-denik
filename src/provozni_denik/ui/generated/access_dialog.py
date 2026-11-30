@@ -15,9 +15,9 @@ from PySide6.QtGui import (QBrush, QColor, QConicalGradient, QCursor,
     QFont, QFontDatabase, QGradient, QIcon,
     QImage, QKeySequence, QLinearGradient, QPainter,
     QPalette, QPixmap, QRadialGradient, QTransform)
-from PySide6.QtWidgets import (QAbstractButton, QApplication, QDialog, QDialogButtonBox,
-    QFormLayout, QLabel, QLineEdit, QSizePolicy,
-    QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractButton, QApplication, QDateTimeEdit, QDialog,
+    QDialogButtonBox, QFormLayout, QLabel, QLineEdit,
+    QSizePolicy, QVBoxLayout, QWidget)
 
 class Ui_AccessDialog(object):
     def setupUi(self, AccessDialog):
@@ -99,6 +99,17 @@ class Ui_AccessDialog(object):
 
         self.form.setWidget(4, QFormLayout.ItemRole.FieldRole, self.reasonEdit)
 
+        self.timeLabel = QLabel(AccessDialog)
+        self.timeLabel.setObjectName(u"timeLabel")
+
+        self.form.setWidget(5, QFormLayout.ItemRole.LabelRole, self.timeLabel)
+
+        self.timeEdit = QDateTimeEdit(AccessDialog)
+        self.timeEdit.setObjectName(u"timeEdit")
+        self.timeEdit.setCalendarPopup(True)
+
+        self.form.setWidget(5, QFormLayout.ItemRole.FieldRole, self.timeEdit)
+
 
         self.layout.addLayout(self.form)
 
@@ -114,6 +125,9 @@ class Ui_AccessDialog(object):
 
         self.layout.addWidget(self.buttonBox)
 
+#if QT_CONFIG(shortcut)
+        self.timeLabel.setBuddy(self.timeEdit)
+#endif // QT_CONFIG(shortcut)
 
         self.retranslateUi(AccessDialog)
 
@@ -136,6 +150,8 @@ class Ui_AccessDialog(object):
         self.escortEdit.setPlaceholderText(QCoreApplication.translate("AccessDialog", u"Jm\u00e9no doprov\u00e1zej\u00edc\u00ed osoby (nepovinn\u00e9)", None))
         self.reasonLabel.setText(QCoreApplication.translate("AccessDialog", u"D\u016fvod opravy *", None))
         self.reasonEdit.setPlaceholderText(QCoreApplication.translate("AccessDialog", u"Pro\u010d je nutn\u00e9 z\u00e1znam opravit?", None))
+        self.timeLabel.setText(QCoreApplication.translate("AccessDialog", u"Datum a \u010das p\u0159\u00edchodu *", None))
+        self.timeEdit.setDisplayFormat(QCoreApplication.translate("AccessDialog", u"dd.MM.yyyy HH:mm:ss", None))
         self.errorLabel.setText("")
     # retranslateUi
 

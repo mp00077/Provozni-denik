@@ -94,7 +94,13 @@ async function handle(request) {
         return json({ events: await journal.history(visit[1]) });
       requireRole(['admin', 'operator']);
       if (visit[2] === 'departure' && method === 'POST')
-        return json({ visit: await journal.depart(visit[1], user.username) });
+        return json({
+          visit: await journal.depart(
+            visit[1],
+            user.username,
+            request.body ? await body(request) : {},
+          ),
+        });
       if (visit[2] === 'correction' && method === 'PATCH')
         return json({ visit: await journal.correct(visit[1], await body(request), user.username) });
     }

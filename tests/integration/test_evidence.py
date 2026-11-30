@@ -51,6 +51,26 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(len(self.service.list_visits()), 1)
         self.assertEqual(len(self.repository.audit()), 1)
 
+    def test_manual_times_and_audit(self):
+        visit_id = self.service.arrive("Čas", "S1", "Kontrola", arrived_at="2026-11-29T09:00:00+01:00")
+        with self.assertRaisesRegex(ValidationError, "před příchodem"):
+            self.service.depart(visit_id, "2026-11-29T07:59:59Z")
+        self.assertEqual(len(self.repository.audit(visit_id)), 1)
+        self.assertIsNone(self.service.list_visits()[0].departed_at)
+        self.service.depart(visit_id, "2026-11-29T09:30:00+01:00")
+        visit = self.service.list_visits()[0]
+        self.assertEqual(visit.arrived_at, "2026-11-29T08:00:00.000000+00:00")
+        self.assertEqual(visit.departed_at, "2026-11-29T08:30:00.000000+00:00")
+        event = self.repository.audit(visit_id)[0]
+        self.assertEqual(json.loads(event["after_json"])["departed_at"], visit.departed_at)
+        self.assertNotEqual(event["occurred_at"], visit.departed_at)
+
+    def test_invalid_visit_time(self):
+        for value in ("", "nesmysl", "2026-02-30T10:00:00Z", "2026-11-29T10:00:00"):
+            with self.subTest(value=value), self.assertRaises(ValidationError):
+                self.service.arrive("Čas", "S1", "Kontrola", arrived_at=value)
+        self.assertEqual(self.service.list_visits(), [])
+
     def test_required_fields(self):
         with self.assertRaises(ValidationError):
             self.service.arrive("  ", "S1", "Údržba")

@@ -5,6 +5,7 @@ import Icon from './icons.jsx';
 import Modal from './modal.jsx';
 import Loading from '../app/loading.jsx';
 import { api, dateTime } from './api.mjs';
+import { localVisitTime } from './visit-time.mjs';
 const VisitDialog = dynamic(() => import('./visit-dialog.jsx'), { loading: () => <Loading /> });
 const HistoryDialog = dynamic(() => import('./history-dialog.jsx'), { loading: () => <Loading /> });
 const AboutDialog = dynamic(() => import('./about-dialog.jsx'), { loading: () => <Loading /> });
@@ -170,12 +171,17 @@ export default function Dashboard() {
     setNotice(message);
     await refresh();
   }
+  const [departureTime, setDepartureTime] = useState('');
   async function depart() {
     if (!selected || busy) return;
     setBusy(true);
     setError('');
     try {
-      await api(`visits/${selected.id}/departure`, { method: 'POST' });
+      if (!departureTime) throw new Error('Vyplňte datum a čas odchodu.');
+      await api(`visits/${selected.id}/departure`, {
+        method: 'POST',
+        data: { departed_at: new Date(departureTime).toISOString() },
+      });
       await saved('Odchod byl zapsán.');
     } catch (error) {
       setError(error.message);
@@ -478,7 +484,11 @@ export default function Dashboard() {
                   <>
                     <button
                       disabled={!selected || !!selected.departed_at || busy}
-                      onClick={() => setDialog('departure')}
+                      onClick={() => {
+                        setDepartureTime(localVisitTime());
+                        setError('');
+                        setDialog('departure');
+                      }}
                     >
                       <Icon name="arrow" size={17} />
                       Zapsat odchod
@@ -530,7 +540,18 @@ export default function Dashboard() {
           busy={busy}
           onClose={() => setDialog(null)}
         >
-          <p>Čas odchodu se uloží automaticky. Událost bude součástí auditní historie.</p>
+          <label>
+            Datum a čas odchodu *
+            <input
+              type="datetime-local"
+              step="1"
+              required
+              disabled={busy}
+              value={departureTime}
+              onChange={(event) => setDepartureTime(event.target.value)}
+            />
+          </label>
+          <p>Čas lze upravit. Událost bude součástí auditní historie.</p>
           {error && (
             <p className="error" role="alert">
               {error}

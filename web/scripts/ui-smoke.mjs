@@ -117,7 +117,7 @@ try {
       const visit = {
         ...input,
         id: nextId++,
-        arrived_at: new Date().toISOString(),
+        arrived_at: input.arrived_at,
         departed_at: null,
         created_by: 'novak',
       };
@@ -154,7 +154,7 @@ try {
       data = { visit: visits.find((v) => v.id === id) };
     } else if (path.endsWith('/departure')) {
       const visit = visits.find((v) => v.id === Number(path.split('/')[1]));
-      visit.departed_at = new Date().toISOString();
+      visit.departed_at = request.postDataJSON().departed_at;
       data = { visit };
     } else if (path.endsWith('/history')) data = { events };
     else if (path === 'about')
@@ -182,12 +182,18 @@ try {
   await page.screenshot({ path: 'docs/images/dashboard.png', fullPage: true });
   await page.getByRole('button', { name: 'Zapsat příchod', exact: true }).click();
   await page.getByRole('dialog').waitFor();
+  assert.ok(await page.getByLabel('Datum a čas příchodu *').inputValue());
+  await page.getByLabel('Datum a čas příchodu *').fill('2026-11-29T09:12:34');
   await page.getByLabel('Osoba *', { exact: true }).fill('Testovací osoba');
   await page.getByLabel('Serverovna *', { exact: true }).fill('Serverovna C');
   await page.getByLabel('Účel návštěvy *', { exact: true }).fill('Ověření formuláře');
   await page.screenshot({ path: 'docs/images/arrival.png', fullPage: true });
   await page.getByRole('button', { name: 'Uložit záznam', exact: true }).click();
   await page.getByText('Testovací osoba', { exact: true }).waitFor();
+  assert.equal(
+    visits.find((v) => v.person === 'Testovací osoba').arrived_at,
+    await page.evaluate(() => new Date('2026-11-29T09:12:34').toISOString()),
+  );
   await page.getByRole('radio', { name: /Testovací osoba/ }).check();
   await page.getByRole('button', { name: 'Opravit', exact: true }).click();
   await page.getByLabel('Důvod opravy *').fill('Upřesnění účelu');
@@ -199,8 +205,14 @@ try {
   await page.screenshot({ path: 'docs/images/history.png', fullPage: true });
   await page.getByRole('button', { name: 'Zavřít', exact: true }).click();
   await page.getByRole('button', { name: 'Zapsat odchod', exact: true }).click();
+  assert.ok(await page.getByLabel('Datum a čas odchodu *').inputValue());
+  await page.getByLabel('Datum a čas odchodu *').fill('2026-11-29T10:12:34');
   await page.getByRole('button', { name: 'Potvrdit odchod' }).click();
   await page.getByText('Odchod byl zapsán.', { exact: true }).waitFor();
+  assert.equal(
+    visits.find((v) => v.person === 'Testovací osoba').departed_at,
+    await page.evaluate(() => new Date('2026-11-29T10:12:34').toISOString()),
+  );
   await page.getByRole('button', { name: 'O aplikaci', exact: true }).click();
   await page.getByRole('link', { name: 'Miroslav Pospíšil' }).waitFor();
   assert.equal(

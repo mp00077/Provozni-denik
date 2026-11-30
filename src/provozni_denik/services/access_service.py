@@ -24,14 +24,14 @@ class AccessService:
         return (required(person, "Osoba", 150), required(room, "Serverovna", 150),
                 required(purpose, "Účel", 1000), escort.strip())
 
-    def arrive(self, person, room, purpose, escort=""):
+    def arrive(self, person, room, purpose, escort="", arrived_at=None):
         self._write_permission()
         return self.repository.arrive(*self._fields(person, room, purpose, escort),
-                                      required(self.identity.current_actor(), "Operátor"))
+                                      required(self.identity.current_actor(), "Operátor"), arrived_at)
 
-    def depart(self, visit_id):
+    def depart(self, visit_id, departed_at=None):
         self._write_permission()
-        self.repository.depart(visit_id, required(self.identity.current_actor(), "Operátor"))
+        self.repository.depart(visit_id, required(self.identity.current_actor(), "Operátor"), departed_at)
 
     def correct(self, visit_id, person, room, purpose, escort, reason):
         self._write_permission()

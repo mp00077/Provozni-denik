@@ -109,9 +109,9 @@ class MainWindow(QMainWindow):
             self.refresh()
 
     def depart(self):
+        from provozni_denik.ui.dialogs.access_dialog import AccessDialog
         visit = self.selected()
-        if visit and QMessageBox.question(self, "Zapsat odchod", f"Zapsat odchod osoby {visit.person}?") == QMessageBox.StandardButton.Yes:
-            self.access.depart(visit.id)
+        if visit and AccessDialog(self.access, self, visit=visit, departure=True).exec() == QDialog.DialogCode.Accepted:
             self.refresh()
 
     def correct(self):

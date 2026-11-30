@@ -39,6 +39,28 @@ class WindowTests(unittest.TestCase):
         from provozni_denik.ui.theme import apply_theme
         apply_theme(cls.app)
 
+    def test_visit_time_fields_are_prefilled_and_editable(self):
+        from datetime import datetime
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        from PySide6.QtCore import QDateTime, Qt
+        access = Mock()
+        arrival = AccessDialog(access)
+        self.assertLess(abs(arrival.ui.timeEdit.dateTime().secsTo(QDateTime.currentDateTime())), 5)
+        chosen = QDateTime.fromString("2026-11-29T09:12:34+01:00", Qt.DateFormat.ISODate)
+        arrival.ui.timeEdit.setDateTime(chosen)
+        arrival.save()
+        saved = access.arrive.call_args.kwargs["arrived_at"]
+        self.assertEqual(datetime.fromisoformat(saved).timestamp(), chosen.toSecsSinceEpoch())
+        visit = SimpleNamespace(id=1, person="Jan", room="S1", purpose="Kontrola", escort="")
+        departure = AccessDialog(access, visit=visit, departure=True)
+        self.assertFalse(departure.ui.timeEdit.isHidden())
+        self.assertTrue(departure.ui.personEdit.isHidden())
+        departure.ui.timeEdit.setDateTime(chosen)
+        departure.save()
+        self.assertEqual(access.depart.call_args.args, (1,))
+        self.assertEqual(access.depart.call_args.kwargs["departed_at"], saved)
+
     def test_startup_window_and_staged_initialization(self):
         splash = StartupWindow()
         splash.show()

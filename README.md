@@ -120,6 +120,10 @@ právo zápisu v tomto umístění. Cesty nezávisejí na pracovním adresáři.
 Starší databáze v profilu uživatele se automaticky nepřesouvá ani nemaže.
 
 Databáze obsahuje UTC časy; okna je zobrazují v časovém pásmu počítače.
+Při zápisu příchodu i odchodu lze upravit datum a čas, předvyplněné aktuálním
+okamžikem při otevření dialogu. Odchod nesmí předcházet příchodu. Audit ukládá
+zvolený čas návštěvy a samostatně skutečný okamžik zápisu. Změna nevyžaduje
+migraci databáze.
 Operátor je přihlášený aplikační účet. Šifrování SQLite, centrální server desktopu,
 automatická retence ani PDF export nejsou implementované.
 SQLite soubor je určen pro lokální používání, nikoli společnou síťovou složku.

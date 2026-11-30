@@ -1,6 +1,6 @@
 import { transaction } from './db.mjs';
 import { AppError } from './errors.mjs';
-import { visitInput, visitId, text } from './validation.mjs';
+import { visitInput, visitId, text, visitTime } from './validation.mjs';
 
 async function event(client, id, type, actor, before, after, reason = '') {
   await client.query(
@@ -27,15 +27,16 @@ export function createJournal(pool) {
     },
     async arrive(input, operator) {
       const { person, room, purpose, escort } = visitInput(input);
+      const arrivedAt = visitTime(input.arrived_at);
       const actor = text(operator, 'Operátor', 150);
       try {
         return await transaction(pool, async (client) => {
           const {
             rows: [visit],
           } = await client.query(
-            `INSERT INTO visits(person,room,purpose,escort,created_by)
-            VALUES($1,$2,$3,$4,$5) RETURNING *`,
-            [person, room, purpose, escort, actor],
+            `INSERT INTO visits(person,room,purpose,escort,created_by,arrived_at)
+            VALUES($1,$2,$3,$4,$5,COALESCE($6::timestamptz,clock_timestamp())) RETURNING *`,
+            [person, room, purpose, escort, actor, arrivedAt],
           );
           await event(client, visit.id, 'arrival', actor, null, visit);
           return visit;
@@ -44,18 +45,22 @@ export function createJournal(pool) {
         translate(error);
       }
     },
-    async depart(value, operator) {
+    async depart(value, operator, input = {}) {
+      const departedAt = visitTime(input.departed_at);
       const id = visitId(value),
         actor = text(operator, 'Operátor', 150);
       return transaction(pool, async (client) => {
         const before = await lockedVisit(client, id);
         if (before.departed_at) throw new AppError('Návštěva je již uzavřena.', 409);
+        if (departedAt && new Date(departedAt) < new Date(before.arrived_at)) {
+          throw new AppError('Odchod nesmí být před příchodem.');
+        }
         const {
           rows: [visit],
         } = await client.query(
-          `UPDATE visits SET departed_at=GREATEST(clock_timestamp(),arrived_at)
+          `UPDATE visits SET departed_at=COALESCE($2::timestamptz,GREATEST(clock_timestamp(),arrived_at))
           WHERE id=$1 RETURNING *`,
-          [id],
+          [id, departedAt],
         );
         await event(client, id, 'departure', actor, before, visit);
         return visit;

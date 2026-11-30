@@ -4,6 +4,13 @@ Změny jsou řazené od nejnovějšího data. Datum odpovídá dni provedení zm
 v časovém pásmu Europe/Prague. Starší záznamy byly doplněny zpětně podle průběhu
 vývoje v této konverzaci; datum změny se může lišit od data Git commitu.
 
+## 2026-11-30
+
+- Pythonová i webová verze umožňují při zápisu příchodu a odchodu upravit datum a čas předvyplněné aktuálním okamžikem otevření dialogu. Python používá Qt pole s kalendářem a odchod potvrzuje ve vlastním formuláři.
+- Zvolené časy se ukládají v UTC, odchod před příchodem se odmítá bez zápisu návštěvy či auditu. Audit nadále uchovává skutečný okamžik zápisu odděleně od času návštěvy. Stávající databáze nevyžadují migraci.
+- Doplněny návody pro obě verze a testy ručních časů, časových pásem, neplatných hodnot, pořadí příchodu a odchodu, auditu a předvyplnění Qt formulářů. Produkční build nebyl spuštěn.
+- Nová Qt pole přebírají vzhled ostatních vstupů. Prošlo 45 Pythonových a 41 webových testů, kontrola TypeScriptu a test webu v Edge včetně předvyplnění a odeslání upravených časů. Aktualizovány webové náhledy formuláře příchodu a historie.
+
 ## 2026-11-29
 
 - Webové `npm run start` spouští standalone server místo nekompatibilního `next start`, načítá `.env.local` a automaticky připravuje statické soubory a metadata. Výchozí naslouchání je `127.0.0.1:3000`, s možností nastavit `HOSTNAME` a `PORT`.

@@ -4,6 +4,7 @@ from datetime import datetime, timezone
 
 from provozni_denik.domain.errors import ValidationError
 from provozni_denik.domain.models import Visit
+from provozni_denik.domain.visit_time import visit_time
 
 
 def now() -> str:
@@ -32,24 +33,28 @@ class SqliteVisitRepository:
             (visit_id, kind, now(), actor, json.dumps(before, ensure_ascii=False) if before else None,
              json.dumps(after, ensure_ascii=False), reason))
 
-    def arrive(self, person: str, room: str, purpose: str, escort: str, actor: str) -> int:
+    def arrive(self, person: str, room: str, purpose: str, escort: str, actor: str, arrived_at=None) -> int:
+        timestamp = visit_time(arrived_at)
         try:
             with self.connection:
                 cursor = self.connection.execute(
                     "INSERT INTO visits(person,room,purpose,escort,arrived_at,created_by) VALUES(?,?,?,?,?,?)",
-                    (person, room, purpose, escort, now(), actor))
+                    (person, room, purpose, escort, timestamp, actor))
                 visit_id = cursor.lastrowid
                 self._event(visit_id, "arrival", actor, None, self._get(visit_id))
             return visit_id
         except sqlite3.IntegrityError as error:
             raise ValidationError("Tato osoba má v serverovně již otevřenou návštěvu.") from error
 
-    def depart(self, visit_id: int, actor: str) -> None:
+    def depart(self, visit_id: int, actor: str, departed_at=None) -> None:
+        timestamp = visit_time(departed_at)
         with self.connection:
             self.connection.execute("BEGIN IMMEDIATE")
             before = self._get(visit_id)
+            if datetime.fromisoformat(timestamp) < datetime.fromisoformat(before["arrived_at"]):
+                raise ValidationError("Odchod nesmí být před příchodem.")
             cursor = self.connection.execute(
-                "UPDATE visits SET departed_at=? WHERE id=? AND departed_at IS NULL", (now(), visit_id))
+                "UPDATE visits SET departed_at=? WHERE id=? AND departed_at IS NULL", (timestamp, visit_id))
             if cursor.rowcount != 1:
                 raise ValidationError("Návštěva je již uzavřena.")
             self._event(visit_id, "departure", actor, before, self._get(visit_id))

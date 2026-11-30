@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import Modal from './modal.jsx';
 import { api } from './api.mjs';
+import { localVisitTime } from './visit-time.mjs';
 export default function VisitDialog({ visit, defaultRoom, onClose, onSaved }) {
   const [fields, setFields] = useState({
     person: visit?.person || '',
@@ -9,6 +10,7 @@ export default function VisitDialog({ visit, defaultRoom, onClose, onSaved }) {
     purpose: visit?.purpose || '',
     escort: visit?.escort || '',
     reason: '',
+    arrived_at: localVisitTime(),
   });
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
@@ -20,7 +22,7 @@ export default function VisitDialog({ visit, defaultRoom, onClose, onSaved }) {
     try {
       await api(visit ? `visits/${visit.id}/correction` : 'visits', {
         method: visit ? 'PATCH' : 'POST',
-        data: fields,
+        data: visit ? fields : { ...fields, arrived_at: new Date(fields.arrived_at).toISOString() },
       });
       onSaved(visit ? 'Oprava byla uložena do auditní historie.' : 'Příchod byl zapsán.');
     } catch (error) {
@@ -48,6 +50,18 @@ export default function VisitDialog({ visit, defaultRoom, onClose, onSaved }) {
     >
       <form onSubmit={submit}>
         <fieldset disabled={busy} className="form-fields">
+          {!visit && (
+            <label>
+              Datum a čas příchodu *
+              <input
+                type="datetime-local"
+                step="1"
+                required
+                value={fields.arrived_at}
+                onChange={(event) => setFields({ ...fields, arrived_at: event.target.value })}
+              />
+            </label>
+          )}
           {controls.map(([name, label, placeholder, max]) => (
             <label key={name}>
               {label}

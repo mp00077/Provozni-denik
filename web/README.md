@@ -426,6 +426,15 @@ docker compose --env-file .env.local -f deploy/compose.yaml start
 
 Compose spouští pouze databázi, Next.js běží zvlášť přes npm.
 
+## Datum a čas návštěvy
+
+Při zápisu příchodu i odchodu je k dispozici upravitelné pole data a času,
+předvyplněné aktuálním okamžikem při otevření formuláře. Zadává se v místním
+časovém pásmu prohlížeče, do databáze se převádí na UTC. Přehled návštěv používá
+pásmo Europe/Prague. Odchod před příchodem server odmítne bez změny záznamu.
+Audit zachovává zadané časy návštěvy i samostatný skutečný okamžik zápisu.
+Migrace databáze není potřeba.
+
 ## Build a produkční spuštění
 
 | Režim      | Příkaz                       | Význam                                                |

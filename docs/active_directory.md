@@ -99,22 +99,24 @@ a [systémové CA v Node.js](https://nodejs.org/learn/http/enterprise-network-co
 
 ### Varianta A: použít existující důvěru Windows pro Node.js
 
-Na Node.js **22.19.0+ v řadě 22 nebo 24.6.0+ v řadě 24** lze zapnout
-systémové CA. Nejprve ověřte verzi pomocí `node --version`. Pokud Windows již
+`npm run start`, `npm run dev` i dodaná systemd služba automaticky zapínají
+systémové CA pomocí `node --use-system-ca`. Proměnnou `NODE_USE_SYSTEM_CA`
+již není třeba ručně zadávat. Projekt podporuje Node.js **22.19.0+ v řadě 22
+nebo 24.0.0+**, doporučeno je 24 LTS. Ověřte verzi pomocí `node --version`. Pokud Windows již
 důvěřuje vydávající CA a má potřebný řetězec, není nutný samostatný PEM soubor.
 V `.env.local` odstraňte nebo zakomentujte `AD_CA_FILE`, pokud je nastavený.
 Explicitní CA v aplikaci nahrazuje výchozí důvěru pro toto LDAPS spojení.
 Pak v PowerShellu v adresáři `web` spusťte:
 
 ```powershell
-$env:NODE_USE_SYSTEM_CA = '1'
 Remove-Item Env:AD_CA_FILE -ErrorAction SilentlyContinue
 npm.cmd run start
 ```
 
-Proměnnou nastavte před spuštěním Node procesu. U služby ji nastavte v jejím
-prostředí a službu restartujte; nastavení v otevřeném PowerShellu se do již
-běžící služby nepřenese. Při testu spuštěném přes npm není nový build potřeba.
+Při spuštění přes npm není nový build potřeba. U již nainstalované systemd služby
+aktualizujte `ExecStart` podle `web/deploy/provozni-denik.service`, spusťte
+`sudo systemctl daemon-reload` a `sudo systemctl restart provozni-denik`.
+Při vlastním přímém spuštění použijte `node --use-system-ca .next/standalone/server.js`.
 Toto nastavení se týká Node.js, nikoli Pythonu. Jestli řadič neposílá potřebný
 mezilehlý certifikát, samotné zapnutí systémové důvěry nemusí chybu vyřešit.
 

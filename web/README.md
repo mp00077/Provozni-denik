@@ -46,7 +46,7 @@ Prohlížeč neukládá databázi ani hesla. Časy se zobrazují v **Europe/Prag
 
 | Součást                 | Verze / použití                                              |
 | ----------------------- | ------------------------------------------------------------ |
-| Node.js                 | Doporučeno **24 LTS**, minimum projektu 22.13                |
+| Node.js                 | Doporučeno **24 LTS**, podporováno 22.19+ v řadě 22 nebo 24+ |
 | npm                     | Součást standardní instalace Node.js                         |
 | PostgreSQL              | **17 nebo novější**, lokální nebo vzdálený server            |
 | Prohlížeč               | Aktuální Edge, Chrome, Firefox nebo Safari                   |
@@ -388,10 +388,11 @@ Při nedostupnosti AD přihlašovací formulář zobrazí konkrétní typ/kód c
 spojení, TLS či LDAP a diagnostickou zprávu. Zadané heslo se maskuje.
 
 **`UNABLE_TO_VERIFY_LEAF_SIGNATURE`:** Node.js nedokáže ověřit řetězec
-certifikátu řadiče. Členství serveru v doméně samo nestačí. Na Node.js 22.19+
-v řadě 22 nebo 24.6+ v řadě 24 lze využít důvěru Windows: odstraňte
-`AD_CA_FILE` z `.env.local` i prostředí a před `npm.cmd run start` nastavte
-v PowerShellu `$env:NODE_USE_SYSTEM_CA = '1'`. Pokud CA v systémové důvěře není
+certifikátu řadiče. Členství serveru v doméně samo nestačí. `npm run start`,
+`npm run dev` i dodaná systemd služba automaticky používají systémové CA
+přepínačem `--use-system-ca`. `NODE_USE_SYSTEM_CA=1` není nutné zadávat.
+Pro důvěru Windows odstraňte `AD_CA_FILE` z `.env.local` i prostředí.
+Pokud CA v systémové důvěře není
 nebo chybí řetězec, nastavte `AD_CA_FILE` na PEM soubor kořenové a mezilehlých CA.
 Podrobný [návod k exportu certifikátů a ověření řetězce](../docs/active_directory.md#chyba-unable_to_verify_leaf_signature-a-získání-certifikátů)
 popisuje obě varianty. Změna důvěry vyžaduje restart, nikoli nový build.

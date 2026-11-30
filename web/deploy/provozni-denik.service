@@ -12,7 +12,7 @@ Environment=NODE_ENV=production
 Environment=HOSTNAME=127.0.0.1
 Environment=PORT=3000
 EnvironmentFile=/etc/provozni-denik.env
-ExecStart=/usr/bin/node .next/standalone/server.js
+ExecStart=/usr/bin/node --use-system-ca .next/standalone/server.js
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true

@@ -4,13 +4,13 @@
   "private": true,
   "type": "module",
   "engines": {
-    "node": ">=22.13.0"
+    "node": "^22.19.0 || >=24.0.0"
   },
   "scripts": {
-    "dev": "next dev --hostname 127.0.0.1",
+    "dev": "node --use-system-ca node_modules/next/dist/bin/next dev --hostname 127.0.0.1",
     "prebuild": "node scripts/build-info.mjs",
     "build": "next build",
-    "start": "node --env-file-if-exists=.env.local scripts/start.mjs",
+    "start": "node --use-system-ca --env-file-if-exists=.env.local scripts/start.mjs",
     "db:migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "db:import-sqlite": "node --env-file-if-exists=.env.local scripts/import-sqlite.mjs",
     "user:hash": "node scripts/password.mjs",

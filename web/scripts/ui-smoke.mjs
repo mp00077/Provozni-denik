@@ -8,7 +8,15 @@ const port = 3117,
   origin = `http://127.0.0.1:${port}`;
 const server = spawn(
   process.execPath,
-  ['node_modules/next/dist/bin/next', 'dev', '--hostname', '127.0.0.1', '--port', String(port)],
+  [
+    '--use-system-ca',
+    'node_modules/next/dist/bin/next',
+    'dev',
+    '--hostname',
+    '127.0.0.1',
+    '--port',
+    String(port),
+  ],
   {
     stdio: ['ignore', 'pipe', 'pipe'],
     env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' },

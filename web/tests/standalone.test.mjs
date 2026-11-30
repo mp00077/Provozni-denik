@@ -9,6 +9,18 @@ import { prepareStandalone } from '../scripts/prepare-standalone.mjs';
 
 const exec = promisify(execFile);
 
+const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+
+test('Production, development and systemd enable system CA at process startup', async () => {
+  assert.match(packageJson.scripts.start, /^node --use-system-ca /);
+  assert.match(packageJson.scripts.dev, /^node --use-system-ca /);
+  const service = await readFile(
+    new URL('../deploy/provozni-denik.service', import.meta.url),
+    'utf8',
+  );
+  assert.match(service, /ExecStart=\/usr\/bin\/node --use-system-ca /);
+});
+
 test('Standalone preparation reports a missing manual build', async () => {
   const root = await mkdtemp(join(tmpdir(), 'denik-start-'));
   try {
@@ -33,20 +45,21 @@ test('Production launcher loads configuration and prepares assets before startin
     await writeFile(join(root, '.env.local'), 'HOSTNAME=127.0.0.1\nPORT=4321\n');
     await writeFile(
       join(root, '.next/standalone/server.js'),
-      'console.log(JSON.stringify({host:process.env.HOSTNAME,port:process.env.PORT,mode:process.env.NODE_ENV}));',
+      'console.log(JSON.stringify({host:process.env.HOSTNAME,port:process.env.PORT,mode:process.env.NODE_ENV,systemCa:process.execArgv.includes("--use-system-ca")}));',
     );
     const env = { ...process.env };
     delete env.HOSTNAME;
     delete env.PORT;
-    const { stdout } = await exec(
-      process.execPath,
-      ['--env-file-if-exists=.env.local', 'scripts/start.mjs'],
-      { cwd: root, env },
-    );
+    delete env.NODE_USE_SYSTEM_CA;
+    const { stdout } = await exec(process.execPath, packageJson.scripts.start.split(' ').slice(1), {
+      cwd: root,
+      env,
+    });
     assert.deepEqual(JSON.parse(stdout), {
       host: '127.0.0.1',
       port: '4321',
       mode: 'production',
+      systemCa: true,
     });
     assert.equal(await readFile(join(root, '.next/standalone/public/icon.txt'), 'utf8'), 'icon');
     assert.equal(

@@ -67,6 +67,8 @@ Pro chyby důvěry LDAPS je doplněn
 [postup získání CA certifikátů](docs/active_directory.md#chyba-unable_to_verify_leaf_signature-a-získání-certifikátů).
 Členství v doméně nenahrazuje ověření certifikátu řadiče; pro Python lze zadat
 veřejný CA řetězec v PEM přes `ca_file`.
+Web při `npm run start` a `npm run dev` zapíná systémovou důvěru CA automaticky;
+`NODE_USE_SYSTEM_CA=1` není třeba ručně nastavovat.
 
 Pro LDAP bez TLS nastavte `active_directory.url` na `ldap://dc01.firma.cz:389`
 (nebo `AD_LDAP_URL`, pokud URL není v JSON). CA certifikát se v tomto režimu

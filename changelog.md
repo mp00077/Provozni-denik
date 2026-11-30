@@ -6,6 +6,9 @@ vývoje v této konverzaci; datum změny se může lišit od data Git commitu.
 
 ## 2026-11-30
 
+- Web zapíná systémovou důvěru CA automaticky při `npm run start`, `npm run dev`, browser testu i v dodané systemd službě pomocí `--use-system-ca`; ruční `NODE_USE_SYSTEM_CA=1` není nutné. Sjednoceny požadavky na Node.js v package.json/lock (řada 22 od 22.19 nebo 24+) a návody včetně aktualizace již instalované služby. Explicitní `AD_CA_FILE` zůstává podporován.
+- Test spouštění ověřuje zapnutí systémových CA bez proměnné prostředí na dočasném serveru a konfiguraci vývojového i systemd příkazu. Build nebyl spuštěn.
+- Ověření automatické důvěry: prošly všechny tři testy standalone spouštění a kontrola TypeScriptu.
 - Doplněna diagnostika `UNABLE_TO_VERIFY_LEAF_SIGNATURE`: vysvětlení důvěry LDAPS na doménovém serveru, použití systémových CA v podporovaných verzích Node.js a podrobný export kořenových/mezilehlých CA přes Windows MMC do PEM pro obě aplikace. Návod zahrnuje konverzi DER, ověření řetězce, FQDN, restart služby a rozdíl mezi CA a certifikátem řadiče. Aktualizovány oba README i komentáře ukázkové konfigurace; běhový kód se nemění a build nebyl spuštěn.
 - Pythonová i webová verze při nedostupnosti AD zobrazují konkrétní typ/kód chyby, řadič a diagnostickou zprávu spojení, TLS nebo LDAP výsledku. Zadané heslo a přihlašovací údaje v LDAP URL se maskují; délka zprávy je omezena. Chyba odpojení nezakrývá příčinu selhání. LDAP 49 zachovává standardní zamítnutí přihlášení.
 - Doplněn návod k diagnostice a testy konkrétních chyb spojení, DNS, certifikátu a požadavku na podepisování LDAP včetně maskování hesla a selhání odpojení.

@@ -87,6 +87,103 @@ k prvotnímu založení lokálního správce. Po vytvoření se uživatel přihl
 webovým formulářem, se svým aplikačním jménem a doménovým heslem.
 Web obsluhujte přes HTTPS, aby byl chráněný i úsek prohlížeč → aplikace.
 
+## Chyba UNABLE_TO_VERIFY_LEAF_SIGNATURE a získání certifikátů
+
+Tato chyba znamená, že klient nedokáže ověřit podpis certifikátu řadiče až
+k důvěryhodné CA. Obvykle chybí vydávající nebo mezilehlý certifikát v řetězci.
+Členství aplikačního serveru v doméně samo nezaručuje důvěru Node.js:
+Windows může interní CA znát z doménových zásad, zatímco Node.js používá vlastní
+výchozí sadu CA. LDAPS certifikát řadiče a ověření důvěry jsou potřeba i v doméně.
+Viz [význam chyby v Node.js](https://nodejs.org/api/errors.html#unable_to_verify_leaf_signature)
+a [systémové CA v Node.js](https://nodejs.org/learn/http/enterprise-network-configuration).
+
+### Varianta A: použít existující důvěru Windows pro Node.js
+
+Na Node.js **22.19.0+ v řadě 22 nebo 24.6.0+ v řadě 24** lze zapnout
+systémové CA. Nejprve ověřte verzi pomocí `node --version`. Pokud Windows již
+důvěřuje vydávající CA a má potřebný řetězec, není nutný samostatný PEM soubor.
+V `.env.local` odstraňte nebo zakomentujte `AD_CA_FILE`, pokud je nastavený.
+Explicitní CA v aplikaci nahrazuje výchozí důvěru pro toto LDAPS spojení.
+Pak v PowerShellu v adresáři `web` spusťte:
+
+```powershell
+$env:NODE_USE_SYSTEM_CA = '1'
+Remove-Item Env:AD_CA_FILE -ErrorAction SilentlyContinue
+npm.cmd run start
+```
+
+Proměnnou nastavte před spuštěním Node procesu. U služby ji nastavte v jejím
+prostředí a službu restartujte; nastavení v otevřeném PowerShellu se do již
+běžící služby nepřenese. Při testu spuštěném přes npm není nový build potřeba.
+Toto nastavení se týká Node.js, nikoli Pythonu. Jestli řadič neposílá potřebný
+mezilehlý certifikát, samotné zapnutí systémové důvěry nemusí chybu vyřešit.
+
+### Varianta B: exportovat veřejné CA certifikáty do souboru
+
+Pro `AD_CA_FILE` či Pythonové `active_directory.ca_file` potřebujete
+**kořenový a případné mezilehlé certifikáty CA, která vydala certifikát řadiče**.
+Samotný koncový certifikát řadiče obvykle nestačí. Certifikáty získejte od správce
+doménové PKI nebo ze známého důvěryhodného úložiště a ověřte otisky u správce.
+
+1. Na řadiči spusťte `certlm.msc` (Certifikáty – místní počítač).
+   V **Osobní → Certifikáty** najděte platný certifikát pro FQDN řadiče
+   s účelem **Ověření serveru / Server Authentication**. Pokud je LDAPS certifikát
+   uložen v úložišti služby NTDS, správce jej otevře přes MMC → přidat modul
+   Certifikáty → Účet služby → místní počítač → Active Directory Domain Services.
+2. Otevřete certifikát a kartu **Cesta k certifikátu / Certification Path**.
+   Zjistěte kořenovou a případné mezilehlé CA nad certifikátem řadiče.
+   Při více kandidátech musí správce ověřit, který certifikát LDAPS skutečně používá.
+3. Pro každou CA otevřete **Zobrazit certifikát → Podrobnosti → Kopírovat do souboru**.
+   Alternativně je najdete v **Důvěryhodné kořenové certifikační autority**
+   a **Zprostředkující certifikační autority** v `certlm.msc` na doménovém serveru.
+4. Exportujte **bez privátního klíče**, ve formátu **Base-64 encoded X.509 (.CER)**,
+   například `root-ca.cer` a `issuing-ca.cer`. Soubor má obsahovat blok
+   `-----BEGIN CERTIFICATE-----` až `-----END CERTIFICATE-----`.
+   Nepoužívejte PFX/P12 ani PKCS#7 jako `AD_CA_FILE`.
+5. Pokud je mezilehlá CA, spojte veřejné PEM bloky do jednoho souboru:
+
+```powershell
+Get-Content -LiteralPath 'C:\Certs\issuing-ca.cer', 'C:\Certs\root-ca.cer' |
+    Set-Content -LiteralPath 'C:\Certs\ad-ca.pem' -Encoding ascii
+```
+
+Při jediné kořenové CA stačí její Base-64 `.cer` zkopírovat jako `ad-ca.pem`.
+Máte-li binární DER `.cer`, převeďte jej nejprve pomocí
+`certutil -encode C:\Certs\root-ca.cer C:\Certs\root-ca.pem`.
+Přejmenování binárního DER souboru na `.pem` jeho formát nezmění.
+
+Pro web nastavte:
+
+```dotenv
+AD_LDAP_URL=ldaps://dc01.firma.cz:636
+AD_CA_FILE=C:/Certs/ad-ca.pem
+```
+
+Pro Python nastavte v `config.json`:
+
+```json
+{
+  "active_directory": {
+    "url": "ldaps://dc01.firma.cz:636",
+    "ca_file": "C:/Certs/ad-ca.pem"
+  }
+}
+```
+
+Na Debianu stejný PEM soubor uložte například do `/etc/provozni-denik/ad-ca.pem`
+a upravte cestu v konfiguraci. Soubor musí být čitelný účtem aplikace/služby.
+Restartujte aplikaci. Použijte FQDN odpovídající certifikátu, ne IP adresu.
+Pro kontrolu skutečně posílaného řetězce lze použít:
+
+```sh
+openssl s_client -connect dc01.firma.cz:636 -servername dc01.firma.cz -showcerts -CAfile ad-ca.pem -verify_hostname dc01.firma.cz -verify_return_error
+```
+
+Řetězec získaný pouze ze sítě nepovažujte bez ověření za důvěryhodný zdroj CA.
+Pokud chybí mezilehlý certifikát na řadiči, správce má opravit také jeho řetězec;
+viz [požadavky Microsoftu na LDAPS certifikáty](https://learn.microsoft.com/en-us/troubleshoot/windows-server/identity/enable-ldap-over-ssl-3rd-certification-authority).
+Kvůli této chybě nevypínejte ověřování TLS (`NODE_TLS_REJECT_UNAUTHORIZED=0`).
+
 ## LDAP bez TLS
 
 Režim pro všechny AD účty dané aplikace určuje schéma URL řadiče.

@@ -387,6 +387,15 @@ Pro okamžité odebrání přístupu smažte i aplikační účet. Podrobná dok
 Při nedostupnosti AD přihlašovací formulář zobrazí konkrétní typ/kód chyby
 spojení, TLS či LDAP a diagnostickou zprávu. Zadané heslo se maskuje.
 
+**`UNABLE_TO_VERIFY_LEAF_SIGNATURE`:** Node.js nedokáže ověřit řetězec
+certifikátu řadiče. Členství serveru v doméně samo nestačí. Na Node.js 22.19+
+v řadě 22 nebo 24.6+ v řadě 24 lze využít důvěru Windows: odstraňte
+`AD_CA_FILE` z `.env.local` i prostředí a před `npm.cmd run start` nastavte
+v PowerShellu `$env:NODE_USE_SYSTEM_CA = '1'`. Pokud CA v systémové důvěře není
+nebo chybí řetězec, nastavte `AD_CA_FILE` na PEM soubor kořenové a mezilehlých CA.
+Podrobný [návod k exportu certifikátů a ověření řetězce](../docs/active_directory.md#chyba-unable_to_verify_leaf_signature-a-získání-certifikátů)
+popisuje obě varianty. Změna důvěry vyžaduje restart, nikoli nový build.
+
 ## Windows: alternativa s Dockerem
 
 Docker **nahrazuje nativní instalaci PostgreSQL**, nikoli Node.js.

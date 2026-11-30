@@ -6,6 +6,7 @@ vývoje v této konverzaci; datum změny se může lišit od data Git commitu.
 
 ## 2026-11-30
 
+- Doplněna diagnostika `UNABLE_TO_VERIFY_LEAF_SIGNATURE`: vysvětlení důvěry LDAPS na doménovém serveru, použití systémových CA v podporovaných verzích Node.js a podrobný export kořenových/mezilehlých CA přes Windows MMC do PEM pro obě aplikace. Návod zahrnuje konverzi DER, ověření řetězce, FQDN, restart služby a rozdíl mezi CA a certifikátem řadiče. Aktualizovány oba README i komentáře ukázkové konfigurace; běhový kód se nemění a build nebyl spuštěn.
 - Pythonová i webová verze při nedostupnosti AD zobrazují konkrétní typ/kód chyby, řadič a diagnostickou zprávu spojení, TLS nebo LDAP výsledku. Zadané heslo a přihlašovací údaje v LDAP URL se maskují; délka zprávy je omezena. Chyba odpojení nezakrývá příčinu selhání. LDAP 49 zachovává standardní zamítnutí přihlášení.
 - Doplněn návod k diagnostice a testy konkrétních chyb spojení, DNS, certifikátu a požadavku na podepisování LDAP včetně maskování hesla a selhání odpojení.
 - Pro diagnostiku AD prošlo sedm Pythonových a tři webové testy i kontrola TypeScriptu; skutečný řadič nebyl dostupný k ověření. README obou verzí vysvětlují nové hlášení; Qt zobrazuje diagnostiku jako prostý text. Build nebyl spuštěn.

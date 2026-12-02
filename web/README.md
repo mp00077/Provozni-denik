@@ -5,12 +5,14 @@ Zdrojový kód je JavaScript/JSX. Python a PySide6 nejsou pro web potřeba;
 desktopová verze v nadřazeném adresáři zůstává nezávislá.
 
 Návod popisuje instalaci závislostí, spuštění ve Windows, provoz na Debianu
-a samostatný server na Windows nebo Debianu. Build spouští uživatel ručně.
+a samostatný server na Windows nebo Debianu. Produkční build lze spustit ručně
+nebo přes PowerShell start skript, který jej provede jen při potřebné aktualizaci.
 
 ## Obsah
 
 - [Funkce](#funkce)
 - [Požadavky a závislosti](#požadavky-a-závislosti)
+- [PowerShell: inicializace a start jedním příkazem](#powershell-inicializace-a-start-jedním-příkazem)
 - [Windows: instalace a první spuštění](#windows-instalace-a-první-spuštění)
 - [Konfigurace a účty](#konfigurace-a-účty)
 - [Správa uživatelů v aplikaci](#správa-uživatelů-v-aplikaci)
@@ -24,6 +26,111 @@ a samostatný server na Windows nebo Debianu. Build spouští uživatel ručně.
 - [Testy a údržba](#testy-a-údržba)
 - [Řešení problémů](#řešení-problémů)
 - [Struktura a omezení](#struktura-a-omezení)
+
+## PowerShell: inicializace a start jedním příkazem
+
+Skripty jsou v adresáři **`web`** a podporují Windows PowerShell **5.1** i
+PowerShell **7**. Cesty si odvozují od umístění skriptu, takže je lze zavolat
+i z jiného pracovního adresáře. Instalujte **Node.js 24 LTS** a otevřete nový
+terminál. PostgreSQL server ani Docker se neinstalují prostřednictvím npm.
+
+### První inicializace
+
+V adresáři `web` spusťte:
+
+```powershell
+.\initialize.ps1
+```
+
+Pokud Windows blokuje spuštění staženého skriptu, lze pro tento jediný proces použít:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\initialize.ps1
+```
+
+Průvodce u každého dotazu vysvětlí potřebnou hodnotu. Nabízí tři způsoby PostgreSQL:
+
+1. **Existující databáze** – zadáte server, port, databázi, aplikační účet a heslo.
+   Účet musí mít práva pro migrace. Průvodce ověří spojení a aplikuje migrace.
+2. **Nová role a databáze na běžícím PostgreSQL** – PostgreSQL musí být již
+   nainstalovaný a spuštěný. Zadáte také správce, typicky `postgres`, s právy
+   vytvářet role a databáze. Jeho heslo se neukládá. Vytvoří se nová role bez
+   superuser práv a databáze vlastněná touto rolí. Pokud role nebo databáze již
+   existuje, operace se zastaví a použijte režim 1; hesla a vlastnictví se nemění.
+   Pokud založení databáze selže po vytvoření role, role může zůstat vytvořená;
+   správce dokončí přípravu databáze a dále použije režim 1.
+3. **Nový PostgreSQL v Dockeru** – vyžaduje spuštěný Docker Desktop s Linux
+   kontejnery nebo Docker Engine a Compose s podporou `up --wait`. Skript spustí
+   dodanou konfiguraci PostgreSQL 17, vyčká na připravenost a vytvoří schéma.
+   Použije účet a databázi `denik`, adresu `127.0.0.1:5432` a data
+   `web/db/postgres`. Port 5432 musí být volný. Již inicializovaná data se
+   nepřepisují; použijte režim 1 s jejich skutečnými přihlašovacími údaji.
+
+Dále zadáte port a naslouchací adresu Node.js, `APP_ORIGIN` (přesnou URL v
+prohlížeči), jméno a heslo prvního lokálního správce a volitelně URL AD a CA soubor.
+Hesla se zadávají skrytě a předávají pomocnému procesu přes standardní vstup.
+Heslo správce se ukládá jen jako scrypt hash; `SESSION_SECRET` se generuje náhodně.
+Výsledkem je **`web/.env.local`**, provedené migrace a založený první správce.
+Docker potřebuje v konfiguraci také své databázové heslo. Pro hodnoty přímo
+zapisované do dotenv nepoužívejte apostrofy ani nové řádky; hesla nativní DB jsou
+v URL zakódována. Konfiguraci ani zálohy nezveřejňujte a omezte jejich čtení
+na účet správce a služby.
+
+Existující `.env.local` průvodce přepíše až po zadání **ANO** a vytvoří zálohu
+`.env.local.backup-…`. Nový `SESSION_SECRET` odhlásí staré relace. Pokud je databáze
+již inicializovaná, původní účty a hesla zůstanou zachované; zadání nového správce
+je nepřepíše. Při chybě spojení zůstane konfigurace uložená pro opravu; její
+existence sama nepotvrzuje úspěšné dokončení inicializace. Průvodce nespouští
+web ani produkční build a neinstaluje HTTPS proxy či Windows službu.
+
+### Vývojové a produkční spuštění
+
+```powershell
+# Vývoj: průběžná kompilace, bez produkčního buildu
+.\start.ps1 -Mode Development
+
+# Produkce: sestaví pouze chybějící nebo neaktuální build
+.\start.ps1 -Mode Production
+
+# Vynucený produkční build
+.\start.ps1 -Mode Production -ForceBuild
+
+# Bez parametru zobrazí výběr prostředí
+.\start.ps1
+```
+
+Start skript zkontroluje verzi Node.js, podle potřeby provede `npm ci --include=dev`, spustí
+Docker databázi, pokud ji zvolil průvodce, a provede dosud neprovedené migrace.
+Existující nativní či vzdálený PostgreSQL musí být již spuštěný. Před aktualizací
+produkce proto zálohujte databázi a zastavte předchozí web; migrace mohou změnit
+schéma. Při chybě instalace, databáze nebo buildu se server nespustí.
+
+Při již ručně nastavené konfiguraci není nutné opakovat inicializaci. Pro dodaný
+Docker doplňte `WEB_DATABASE_MODE=docker`, pro nativní/vzdálený PostgreSQL ponechte
+`existing` nebo proměnnou vynechte. Instalují se i vývojové závislosti potřebné
+pro sestavení, rovněž když prostředí nastavuje `NODE_ENV=production`.
+
+V produkci se otiskem obsahu porovnávají zdroje, statické soubory, build skripty,
+konfigurace `.env*`, `package.json`/lock, verze Node.js, platforma a Git commit/tag.
+Zohledňují se i `NEXT_PUBLIC_*` z prostředí. Chybějící build nebo změna vstupů
+vyvolá `npm run build`; po úspěchu se uloží `.next/denik-build.sha256`.
+První spuštění skriptu provede kontrolovaný build i po předchozím ručním sestavení,
+protože ruční build nemá tento otisk. README a testy samy nový build nevyvolávají.
+Neúspěšný build se neoznačí jako aktuální. Změny zdrojů během buildu způsobí
+zastavení startu a vyžadují jeho opakování. Souběžně nespouštějte více start/build
+procesů stejného projektu.
+
+Oba režimy automaticky používají systémové CA a respektují `PORT` a `HOSTNAME`
+z `.env.local`. Vývojový režim vyžaduje odpovídající HTTP `APP_ORIGIN`; produkce
+používá Secure cookies a má být dostupná přes HTTPS proxy s odpovídající veřejnou
+URL. Při změně režimu upravte `APP_ORIGIN`, pokud se adresa mění. Skript ji sám
+nepřepisuje. Terminál zůstává otevřený do ukončení **Ctrl+C**; PostgreSQL se
+nezastavuje. Příkazy `npm run dev`, `npm run build` a `npm run start` zůstávají
+dostupné pro ruční použití. Systemd služba nadále očekává předem připravený build.
+
+Na Debianu s nainstalovaným PowerShell 7 lze použít
+`pwsh ./initialize.ps1` a `pwsh ./start.ps1 -Mode Production`; jinak platí ruční
+postup níže.
 
 ## Funkce
 

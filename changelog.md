@@ -4,6 +4,14 @@ Změny jsou řazené od nejnovějšího data. Datum odpovídá dni provedení zm
 v časovém pásmu Europe/Prague. Starší záznamy byly doplněny zpětně podle průběhu
 vývoje v této konverzaci; datum změny se může lišit od data Git commitu.
 
+## 2026-12-02
+
+- Přidán PowerShell start webu `web/start.ps1` s volbou vývoj/produkce, instalací závislostí podle změn, startem Docker databáze z konfigurace a migracemi. Produkce spouští build pouze při chybějících artefaktech nebo změně otisku vstupů; podporuje vynucení a při selhání či změnách během buildu server nespustí.
+- Přidán průvodce `web/initialize.ps1` s vysvětlenými dotazy, skrytým zadáváním hesel, vytvořením `.env.local`, náhodným SESSION_SECRET, hashováním hesla a založením prvního správce. Podporuje existující PostgreSQL, vytvoření nové role/databáze přes dočasné správcovské připojení nebo nový PostgreSQL v Dockeru. Existující účty/data nepřepisuje, přepsání konfigurace vyžaduje potvrzení a vytváří zálohu.
+- Pomocné skripty bezpečně předávají tajné vstupy přes stdin, používají systémové CA a respektují port a adresu vývojového serveru. PowerShell skripty jsou připraveny pro Windows PowerShell 5.1 i PowerShell 7 s českými texty v UTF-8 BOM.
+- Doplněny oba README včetně požadavků, spuštění, výběru PostgreSQL, HTTPS, aktualizací a chybových stavů. Přidány testy konfigurace, hashování, SQL provisioning, otisků a spuštění PowerShellu na dočasné testovací aplikaci. Produkční build projektu ani inicializace provozní databáze nebyly spuštěny.
+- Ukázková konfigurace uvádí port, naslouchací adresu a způsob spouštění PostgreSQL. Prošlo všech 50 webových testů, kontrola TypeScriptu, formátování nových JavaScript souborů a syntaxe PowerShell 5.1. Testy startu používají náhradní build/server v dočasném adresáři; vytvoření databáze se ověřuje náhradou SQL klienta, nikoli změnou provozního PostgreSQL.
+
 ## 2026-11-30
 
 - Web zapíná systémovou důvěru CA automaticky při `npm run start`, `npm run dev`, browser testu i v dodané systemd službě pomocí `--use-system-ca`; ruční `NODE_USE_SYSTEM_CA=1` není nutné. Sjednoceny požadavky na Node.js v package.json/lock (řada 22 od 22.19 nebo 24+) a návody včetně aktualizace již instalované služby. Explicitní `AD_CA_FILE` zůstává podporován.

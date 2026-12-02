@@ -4,6 +4,11 @@ Webová verze v **Node.js a Next.js** je v adresáři [web](web/README.md).
 Obsahuje samostatnou evidenci s PostgreSQL a přihlášením. Obě verze jsou určené
 pro vlastní provoz na **Windows nebo Debianu**, včetně místní Active Directory.
 
+Pro web je připraven PowerShell průvodce `web/initialize.ps1` pro konfiguraci
+a PostgreSQL a `web/start.ps1 -Mode Development` nebo `-Mode Production` pro start.
+Produkční start podle potřeby sám sestaví aplikaci; podrobnosti a dotazy průvodce
+popisuje [webový README](web/README.md#powershell-inicializace-a-start-jedním-příkazem).
+
 Základ lokální desktopové aplikace PySide6 pro evidenci přístupů do serverovny.
 Podporuje příchody, odchody, opravy s důvodem, auditní historii, hledání,
 filtr přítomných osob, export všech záznamů do CSV a konzistentní zálohu SQLite.

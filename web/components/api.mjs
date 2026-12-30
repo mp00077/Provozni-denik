@@ -11,6 +11,7 @@ export async function api(path, { method = 'GET', data, signal } = {}) {
   if (!response.ok) {
     const error = new Error(payload.error || 'Operace selhala.');
     error.status = response.status;
+    error.authentik = payload.authentik === true;
     throw error;
   }
   return payload;

@@ -453,6 +453,38 @@ Nové heslo zadejte do skryté výzvy. Změna ruší staré relace a nevyžaduje
 Nástroj používejte v důvěryhodném serverovém prostředí; není veřejným webovým API.
 Na Debianu použijte stejný příkaz s `npm`.
 
+## Jednotné přihlášení přes authentik
+
+1. V authentiku vytvořte aplikaci a [poskytovatele OAuth2/OpenID Connect](https://docs.goauthentik.io/add-secure-apps/providers/oauth2)
+   typu Confidential. Vyberte podpisový klíč, rozsah `openid` a stabilní unikátní
+   identifikátor uživatele pro `sub`. Povolte přístup jen oprávněným uživatelům.
+   Pro automatický průchod použijte autorizační tok bez další výzvy k souhlasu.
+2. Zaregistrujte přesnou návratovou adresu `https://denik.firma.cz/api/authentik/callback`
+   v režimu Strict. Doménu nahraďte skutečnou veřejnou adresou z `APP_ORIGIN`.
+3. V deníku založte účet s požadovanou rolí. V náhledu poskytovatele pro daného
+   uživatele zjistěte hodnotu claimu `sub` pro tuto aplikaci. Do `web/.env.local`
+   nebo prostředí služby doplňte vlastní hodnoty podle příkladu.
+
+```dotenv
+APP_ORIGIN=https://denik.firma.cz
+AUTHENTIK_ISSUER=https://auth.firma.cz/application/o/denik/
+AUTHENTIK_CLIENT_ID=denik
+AUTHENTIK_CLIENT_SECRET=SEM_VLOZTE_TAJNY_KLIC
+AUTHENTIK_USERS_JSON='{"sub-prvniho-uzivatele":"novak","sub-druheho":"svoboda"}'
+```
+
+Issuer zkopírujte přesně včetně koncového lomítka. Přihlašovací jména vpravo
+musí odpovídat účtům deníku. Při smazání nebo opětovném použití jména aktualizujte
+i mapování. Přístup automaticky nevzniká shodou e-mailu nebo jména.
+Po aktualizaci kódu spusťte `.\start.ps1 -Mode Production`.
+
+Při otevření webu se deník jednou pokusí využít aktivní relaci authentiku
+bez zadávání hesla. Vyžaduje-li authentik přihlášení, MFA nebo souhlas, pokračujte
+tlačítkem na formuláři. Adresa `/?sso=manual` přeskočí automatické přesměrování.
+Odhlášení ukončí relaci deníku, relace authentiku zůstane aktivní. Relace deníku
+platí nejvýše osm hodin, odebrání přístupu pouze v authentiku ji ihned nezruší.
+Bez `AUTHENTIK_ISSUER` zůstane SSO vypnuté. Desktop používá původní přihlášení.
+
 ## Active Directory on-premis
 
 Účty mohou používat lokální heslo nebo ověření proti **Active Directory Domain

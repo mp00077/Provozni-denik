@@ -3,6 +3,7 @@
 Webová verze v **Node.js a Next.js** je v adresáři [web](web/README.md).
 Obsahuje samostatnou evidenci s PostgreSQL a přihlášením. Obě verze jsou určené
 pro vlastní provoz na **Windows nebo Debianu**, včetně místní Active Directory.
+Web podporuje i [jednotné přihlášení přes authentik](web/README.md#jednotné-přihlášení-přes-authentik).
 
 Pro web je připraven PowerShell průvodce `web/initialize.ps1` pro konfiguraci
 a PostgreSQL a `web/start.ps1 -Mode Development` nebo `-Mode Production` pro start.

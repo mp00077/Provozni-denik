@@ -4,6 +4,11 @@ Změny jsou řazené od nejnovějšího data. Datum odpovídá dni provedení zm
 v časovém pásmu Europe/Prague. Starší záznamy byly doplněny zpětně podle průběhu
 vývoje v této konverzaci; datum změny se může lišit od data Git commitu.
 
+## 2026-12-30
+
+- Web podporuje volitelné přihlášení přes authentik pomocí OpenID Connect a knihovny openid-client. Aktivní relaci využije automaticky, při potřebě interakce nabídne tlačítko a běžný formulář. Odhlášení ukončuje místní relaci.
+- Přístup vyžaduje výslovné propojení ověřeného identifikátoru sub s existujícím účtem deníku. Doplněna kontrola podpisu, PKCE, state a nonce, ukázka konfigurace, oba návody a testy přihlášení i odmítnutí nepovolených účtů.
+
 ## 2026-12-02
 
 - Přidán PowerShell start webu `web/start.ps1` s volbou vývoj/produkce, instalací závislostí podle změn, startem Docker databáze z konfigurace a migracemi. Produkce spouští build pouze při chybějících artefaktech nebo změně otisku vstupů; podporuje vynucení a při selhání či změnách během buildu server nespustí.

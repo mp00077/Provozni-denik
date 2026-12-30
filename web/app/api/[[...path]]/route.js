@@ -5,6 +5,7 @@ import { checkOrigin, requireUser, login, cookie } from '../../../lib/auth.mjs';
 import { exportCsv } from '../../../lib/csv.mjs';
 import { buildInfo } from '../../../lib/build-info.mjs';
 import { createAccounts } from '../../../lib/accounts.mjs';
+import { authentik, authentikEnabled } from '../../../lib/authentik.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -48,6 +49,12 @@ async function handle(request) {
     const path = new URL(request.url).pathname.replace(/^\/api\/?/, '').replace(/\/$/, '');
     const method = request.method;
     if (method !== 'GET') checkOrigin(request);
+    if (
+      method === 'GET' &&
+      authentikEnabled() &&
+      ['authentik/start', 'authentik/callback'].includes(path)
+    )
+      return authentik(request, getPool());
     if (path === 'login' && method === 'POST') {
       const data = await body(request);
       // Reverzní proxy musí přepisovat X-Real-IP; Node naslouchá na loopbacku.
@@ -57,11 +64,19 @@ async function handle(request) {
     }
     if (path === 'logout' && method === 'POST')
       return json({ ok: true }, 200, { 'Set-Cookie': cookie('', true) });
+    if (path === 'session' && method === 'GET') {
+      try {
+        return json({ user: await requireUser(request), authentik: authentikEnabled() });
+      } catch (error) {
+        if (error.status === 401)
+          return json({ error: error.message, authentik: authentikEnabled() }, 401);
+        throw error;
+      }
+    }
     const user = await requireUser(request);
     const requireRole = (roles) => {
       if (!roles.includes(user.role)) throw new AppError('K této operaci nemáte oprávnění.', 403);
     };
-    if (path === 'session' && method === 'GET') return json({ user });
     if (path === 'about' && method === 'GET') return json(await buildInfo());
     if (path === 'users') {
       requireRole(['admin']);

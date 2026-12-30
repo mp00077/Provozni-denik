@@ -12,7 +12,7 @@ const AboutDialog = dynamic(() => import('./about-dialog.jsx'), { loading: () =>
 const UsersDialog = dynamic(() => import('./users-dialog.jsx'), { loading: () => <Loading /> });
 const roleNames = { admin: 'Správce', operator: 'Operátor', auditor: 'Auditor' };
 
-function Login({ onLogin }) {
+function Login({ onLogin, authentik }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState('');
   async function submit(event) {
@@ -55,6 +55,23 @@ function Login({ onLogin }) {
         <div className="login-box">
           <span className="eyebrow">VÍTEJTE ZPĚT</span>
           <h2>Přihlášení do deníku</h2>
+          {authentik && (
+            <>
+              <button
+                className="primary full-width"
+                onClick={() => window.location.assign('/api/authentik/start')}
+              >
+                Pokračovat přes authentik
+              </button>
+              {['failed', 'denied'].includes(
+                new URLSearchParams(window.location.search).get('sso'),
+              ) && (
+                <p role="alert" className="error">
+                  Přihlášení přes authentik se nezdařilo. Ověřte propojení účtu u správce.
+                </p>
+              )}
+            </>
+          )}
           <p className="muted">Pokračujte svým účtem operátora.</p>
           <form onSubmit={submit}>
             <fieldset disabled={busy} className="form-fields">
@@ -94,6 +111,7 @@ function Login({ onLogin }) {
 }
 
 export default function Dashboard() {
+  const [authentik, setAuthentik] = useState(false);
   const [ready, setReady] = useState(false),
     [user, setUser] = useState(null),
     [visits, setVisits] = useState([]);
@@ -109,8 +127,17 @@ export default function Dashboard() {
   useEffect(() => {
     const controller = new AbortController();
     api('session', { signal: controller.signal })
-      .then((result) => setUser(result.user))
+      .then((result) => {
+        setUser(result.user);
+        setAuthentik(result.authentik === true);
+        if (window.location.search === '?sso=success') window.history.replaceState(null, '', '/');
+      })
       .catch((error) => {
+        if (error.status === 401 && error.authentik && !controller.signal.aborted) {
+          setAuthentik(true);
+          if (!new URLSearchParams(window.location.search).has('sso'))
+            window.location.replace('/api/authentik/start?silent=1');
+        }
         if (error.name !== 'AbortError' && error.status !== 401) setError(error.message);
       })
       .finally(() => {
@@ -192,6 +219,7 @@ export default function Dashboard() {
   async function logout() {
     try {
       await api('logout', { method: 'POST' });
+      if (authentik) window.history.replaceState(null, '', '/?sso=manual');
       setUser(null);
       setVisits([]);
       setDialog(null);
@@ -234,7 +262,7 @@ export default function Dashboard() {
   if (!user)
     return (
       <>
-        <Login onLogin={setUser} />
+        <Login onLogin={setUser} authentik={authentik} />
         {error && (
           <div className="global-error" role="alert">
             {error}

@@ -72,12 +72,12 @@ export async function ensureAccounts(pool) {
     await client.query('INSERT INTO user_initialization(id) VALUES(1)');
   });
 }
-export async function getAccount(pool, name) {
+export async function getAccount(pool, name, bySubject = false) {
   await ensureAccounts(pool);
   return (
     (
       await pool.query(
-        'SELECT username,name,role,auth_provider,directory_upn,session_revision,password_hash AS "passwordHash" FROM app_users WHERE username=$1',
+        `SELECT username,name,role,auth_provider,directory_upn,session_revision,password_hash AS "passwordHash" FROM app_users WHERE ${bySubject ? 'authentik_sub' : 'username'}=$1`,
         [name],
       )
     ).rows[0] || null
@@ -89,7 +89,7 @@ export function createAccounts(pool) {
       await ensureAccounts(pool);
       return (
         await pool.query(
-          'SELECT username,name,role,auth_provider,directory_upn,created_at FROM app_users ORDER BY username',
+          'SELECT username,name,role,auth_provider,directory_upn,authentik_sub,created_at FROM app_users ORDER BY username',
         )
       ).rows;
     },
@@ -110,8 +110,16 @@ export function createAccounts(pool) {
           const {
             rows: [user],
           } = await client.query(
-            'INSERT INTO app_users(username,name,role,password_hash,auth_provider,directory_upn) VALUES($1,$2,$3,$4,$5,$6) RETURNING username,name,role,auth_provider,directory_upn,created_at',
-            [name, display, userRole, hash, provider, upn],
+            'INSERT INTO app_users(username,name,role,password_hash,auth_provider,directory_upn,authentik_sub) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING username,name,role,auth_provider,directory_upn,authentik_sub,created_at',
+            [
+              name,
+              display,
+              userRole,
+              hash,
+              provider,
+              upn,
+              text(input.authentik_sub ?? '', 'authentik sub', 255, true) || null,
+            ],
           );
           await client.query(
             'INSERT INTO user_events(username,actor,event_type,details) VALUES($1,$2,$3,$4)',
@@ -131,7 +139,27 @@ export function createAccounts(pool) {
         });
       } catch (error) {
         if (error.code === '23505')
-          throw new AppError('Uživatelské jméno nebo AD UPN již existuje.', 409);
+          throw new AppError('Jméno, AD UPN nebo authentik sub již používá jiný účet.', 409);
+        throw error;
+      }
+    },
+    async setSubject(name, value, actor) {
+      const subject = text(value, 'authentik sub', 255, true) || null;
+      try {
+        return await transaction(pool, async (client) => {
+          const result = await client.query(
+            'UPDATE app_users SET authentik_sub=$1,session_revision=gen_random_uuid()::text WHERE username=$2 RETURNING username,name,role,auth_provider,directory_upn,authentik_sub,created_at',
+            [subject, name],
+          );
+          if (!result.rowCount) throw new AppError('Uživatel nebyl nalezen.', 404);
+          await client.query(
+            "INSERT INTO user_events(username,actor,event_type,details) VALUES($1,$2,'authentik_changed',$3)",
+            [name, actor, JSON.stringify({ authentik_sub: subject })],
+          );
+          return result.rows[0];
+        });
+      } catch (error) {
+        if (error.code === '23505') throw new AppError('Tento sub již používá jiný účet.', 409);
         throw error;
       }
     },

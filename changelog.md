@@ -6,6 +6,8 @@ vývoje v této konverzaci; datum změny se může lišit od data Git commitu.
 
 ## 2026-12-31
 
+- Správce webu může přidat, změnit nebo odebrat jedinečný authentik sub u účtu. Migrace převádí původní konfiguraci do PostgreSQL. Správa uživatelů zobrazuje URI odesílanou poskytovateli a README popisuje opravu chybného přesměrování. Aktualizovány testy migrací a SSO.
+
 - Webový README popisuje nastavení poskytovatele v authentiku, získání identifikátoru `sub` přes náhled vybraného uživatele i přes API, propojení s účtem deníku a kontrolu přihlášení.
 
 ## 2026-12-30

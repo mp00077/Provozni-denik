@@ -33,7 +33,11 @@ test('authentik: tiché SSO, kontrola stavu a výslovné propojení účtu', asy
     async query(sql, args) {
       return sql.includes('user_initialization')
         ? { rowCount: 1 }
-        : { rows: [{ username: args[0], role: 'auditor', session_revision: '1' }] };
+        : {
+            rows: (sql.includes('WHERE authentik_sub=') ? args[0] === 'known' : args[0] === 'novak')
+              ? [{ username: 'novak', role: 'auditor', session_revision: '1' }]
+              : [],
+          };
     },
   };
   const begin = await authentik(
@@ -42,6 +46,7 @@ test('authentik: tiché SSO, kontrola stavu a výslovné propojení účtu', asy
     provider,
   );
   assert.equal(params.prompt, 'none');
+  assert.equal(params.redirect_uri, 'https://denik.example/api/authentik/callback');
   const cookie = begin.headers.get('set-cookie').split(';')[0];
   const finish = (state = params.state) =>
     authentik(

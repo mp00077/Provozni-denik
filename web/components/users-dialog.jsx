@@ -11,10 +11,14 @@ export default function UsersDialog({ currentUser, onClose }) {
   const [busy, setBusy] = useState(false),
     [deleting, setDeleting] = useState(null);
   const [provider, setProvider] = useState('local');
+  const [callback, setCallback] = useState('');
   useEffect(() => {
     const controller = new AbortController();
     api('users', { signal: controller.signal })
-      .then((result) => setUsers(result.users))
+      .then((result) => {
+        setUsers(result.users);
+        setCallback(result.callback);
+      })
       .catch((error) => {
         if (error.name !== 'AbortError') setError(error.message);
       });
@@ -42,6 +46,7 @@ export default function UsersDialog({ currentUser, onClose }) {
           password: input.get('password'),
           auth_provider: provider,
           directory_upn: input.get('directory_upn'),
+          authentik_sub: input.get('authentik_sub'),
         },
       });
       setUsers((previous) =>
@@ -72,6 +77,27 @@ export default function UsersDialog({ currentUser, onClose }) {
       setBusy(false);
     }
   }
+  async function saveSubject(event, user) {
+    event.preventDefault();
+    const subject = new FormData(event.currentTarget).get('authentik_sub');
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = await api(`users/${encodeURIComponent(user.username)}`, {
+        method: 'PATCH',
+        data: { authentik_sub: subject },
+      });
+      setUsers((previous) =>
+        previous.map((item) => (item.username === user.username ? result.user : item)),
+      );
+      setNotice(`Propojení účtu ${user.username} bylo uloženo.`);
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <Modal
       title="Správa uživatelů"
@@ -91,6 +117,12 @@ export default function UsersDialog({ currentUser, onClose }) {
         </p>
       )}
       {!users && !error && <p role="status">Načítám uživatele…</p>}
+      {callback && (
+        <label>
+          Redirect URI pro poskytovatele authentik (Strict)
+          <input readOnly value={callback} onFocus={(event) => event.target.select()} />
+        </label>
+      )}
       {users && (
         <div className="users-layout">
           <section>
@@ -112,6 +144,18 @@ export default function UsersDialog({ currentUser, onClose }) {
                       {user.username === currentUser.username ? ' · Váš účet' : ''}
                     </span>
                   </div>
+                  <form onSubmit={(event) => saveSubject(event, user)}>
+                    <label>
+                      authentik sub
+                      <input
+                        name="authentik_sub"
+                        defaultValue={user.authentik_sub || ''}
+                        maxLength={255}
+                        aria-label={`authentik sub pro ${user.username}`}
+                      />
+                    </label>
+                    <button disabled={busy}>Uložit propojení</button>
+                  </form>
                   <button
                     type="button"
                     disabled={busy || user.username === currentUser.username}
@@ -231,6 +275,10 @@ export default function UsersDialog({ currentUser, onClose }) {
                     </label>
                   </>
                 )}
+                <label>
+                  authentik sub (volitelné)
+                  <input name="authentik_sub" maxLength={255} />
+                </label>
                 <button className="primary" disabled={!users}>
                   {busy ? 'Ukládám…' : 'Vytvořit uživatele'}
                 </button>

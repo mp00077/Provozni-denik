@@ -5,7 +5,7 @@ import { checkOrigin, requireUser, login, cookie } from '../../../lib/auth.mjs';
 import { exportCsv } from '../../../lib/csv.mjs';
 import { buildInfo } from '../../../lib/build-info.mjs';
 import { createAccounts } from '../../../lib/accounts.mjs';
-import { authentik, authentikEnabled } from '../../../lib/authentik.mjs';
+import { authentik, authentikEnabled, authentikCallback } from '../../../lib/authentik.mjs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -81,12 +81,13 @@ async function handle(request) {
     if (path === 'users') {
       requireRole(['admin']);
       const accounts = createAccounts(getPool());
-      if (method === 'GET') return json({ users: await accounts.list() });
+      if (method === 'GET')
+        return json({ users: await accounts.list(), callback: authentikCallback() });
       if (method === 'POST')
         return json({ user: await accounts.create(await body(request), user.username) }, 201);
     }
     const account = /^users\/([^/]+)$/.exec(path);
-    if (account && method === 'DELETE') {
+    if (account && ['DELETE', 'PATCH'].includes(method)) {
       requireRole(['admin']);
       let name;
       try {
@@ -94,6 +95,14 @@ async function handle(request) {
       } catch {
         throw new AppError('Neplatné uživatelské jméno.');
       }
+      if (method === 'PATCH')
+        return json({
+          user: await createAccounts(getPool()).setSubject(
+            name,
+            (await body(request)).authentik_sub,
+            user.username,
+          ),
+        });
       await createAccounts(getPool()).remove(name, user.username);
       return json({ ok: true });
     }

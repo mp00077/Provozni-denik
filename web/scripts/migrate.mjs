@@ -19,6 +19,21 @@ export async function migrate(pool) {
       )
         continue;
       await client.query(await readFile(new URL(filename, directory), 'utf8'));
+      if (filename === '004_authentik.sql' && process.env.AUTHENTIK_USERS_JSON) {
+        const mapping = JSON.parse(process.env.AUTHENTIK_USERS_JSON);
+        if (!mapping || typeof mapping !== 'object' || Array.isArray(mapping))
+          throw new Error('Neplatné AUTHENTIK_USERS_JSON.');
+        for (const [subject, username] of Object.entries(mapping)) {
+          const result = await client.query(
+            'UPDATE app_users SET authentik_sub=$1 WHERE username=$2 AND authentik_sub IS NULL',
+            [subject, username],
+          );
+          if (!result.rowCount)
+            console.warn(
+              'Jedno původní propojení se nepřevedlo. Zkontrolujte účty ve Správě uživatelů.',
+            );
+        }
+      }
       await client.query('INSERT INTO schema_migrations(name) VALUES($1)', [filename]);
       console.log(`Migrace: ${filename}`);
     }

@@ -497,9 +497,9 @@ Na Debianu použijte stejný příkaz s `npm`.
 
 4. V deníku otevřete **Správa uživatelů**, vyberte nebo vytvořte místní účet
    a ověřte jeho roli. Například pro výsledek `{"preview":{"sub":"abc123"}}`
-   a účet deníku `novak` zapište `AUTHENTIK_USERS_JSON='{"abc123":"novak"}'`.
-   Pro další osoby přidejte další dvojice do stejného JSON objektu. Při změně
-   **Subject mode** znovu ověřte hodnoty v mapování.
+   zapište u účtu `novak` do pole **authentik sub** hodnotu `abc123` a klikněte na
+   **Uložit propojení**. Vymazáním pole a uložením vazbu zrušíte. Změna platí okamžitě
+   a ukončí dosavadní relace tohoto účtu.
 
 ### Konfigurace a ověření přihlášení
 
@@ -510,18 +510,21 @@ APP_ORIGIN=https://denik.firma.cz
 AUTHENTIK_ISSUER=https://auth.firma.cz/application/o/denik/
 AUTHENTIK_CLIENT_ID=denik
 AUTHENTIK_CLIENT_SECRET=SEM_VLOZTE_TAJNY_KLIC
-AUTHENTIK_USERS_JSON='{"sub-prvniho-uzivatele":"novak","sub-druheho":"svoboda"}'
 ```
 
-Issuer zkopírujte přesně včetně koncového lomítka. Přihlašovací jména vpravo
-musí odpovídat účtům deníku. Při smazání nebo opětovném použití jména aktualizujte
-i mapování. Přístup automaticky nevzniká shodou e-mailu nebo jména.
+Issuer zkopírujte přesně včetně koncového lomítka. Při první migraci 004 ponechte
+původní `AUTHENTIK_USERS_JSON` dostupné procesu migrace. Ověřte převedené vazby
+ve Správě uživatelů a poté můžete proměnnou odstranit.
 Po aktualizaci kódu spusťte `.\start.ps1 -Mode Production`.
 Pro kontrolu otevřete soukromé okno, přihlaste se v něm do authentiku jako
 propojený uživatel a ve stejném okně otevřete veřejnou adresu deníku. Ověřte
-jméno a roli v deníku. Při odmítnutí přístupu porovnejte `preview.sub` s klíčem
-v JSON a přihlašovací jméno účtu deníku s hodnotou vpravo. Při chybě
-přesměrování porovnejte **Redirect URI** s `APP_ORIGIN` a cestou callbacku.
+jméno a roli v deníku. Při odmítnutí přístupu porovnejte `preview.sub` s hodnotou u účtu.
+Při **Redirect URI error** otevřete deník na `/?sso=manual`, přihlaste se jako správce
+a zkopírujte **Redirect URI** ze Správy uživatelů do **Applications → Providers →
+poskytovatel deníku → Edit → Redirect URIs** v režimu **Strict**. Pokud pole ukazuje
+interní adresu nebo HTTP, nastavte `APP_ORIGIN` na veřejnou HTTPS adresu deníku
+včetně případného nestandardního portu a restartujte web. Registrovaná URI musí
+přesně odpovídat hodnotě parametru `redirect_uri` požadavku, včetně cesty a koncového lomítka.
 
 Při otevření webu se deník jednou pokusí využít aktivní relaci authentiku
 bez zadávání hesla. Vyžaduje-li authentik přihlášení, MFA nebo souhlas, pokračujte

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { GET, POST, DELETE } from '../app/api/[[...path]]/route.js';
+import { GET, POST, PATCH, DELETE } from '../app/api/[[...path]]/route.js';
 import { hashPassword, login, readSession } from '../lib/auth.mjs';
 import { createAccounts, ensureAccounts } from '../lib/accounts.mjs';
 import { testDatabase } from './support.mjs';
@@ -49,8 +49,21 @@ test('správa uživatelů: jednorázový převod, oprávnění, založení a sma
           403,
         );
         assert.equal((await DELETE(request('users/admin', 'DELETE', null, token))).status, 403);
+        assert.equal(
+          (await PATCH(request('users/admin', 'PATCH', { authentik_sub: 'abc' }, token))).status,
+          403,
+        );
       }
       assert.equal((await GET(request('users', 'GET', null, ''))).status, 401);
+    });
+    await t.test('správce přiřadí a odebere sub, duplicitní vazba se odmítne', async () => {
+      const update = (name, sub) =>
+        PATCH(request('users/' + name, 'PATCH', { authentik_sub: sub }));
+      assert.equal((await (await update('operator', 'abc')).json()).user.authentik_sub, 'abc');
+      assert.equal((await update('auditor', 'abc')).status, 409);
+      assert.equal((await (await update('operator', '')).json()).user.authentik_sub, null);
+      assert.equal(await readSession(operator.token, Date.now(), pool), null);
+      operator = await login(pool, 'operator', 'initial-password-long', 'operator');
     });
     await t.test('správce vytvoří účet, heslo se nevrací a nový účet se přihlásí', async () => {
       const input = {

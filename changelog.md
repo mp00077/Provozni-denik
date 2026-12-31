@@ -4,6 +4,10 @@ Změny jsou řazené od nejnovějšího data. Datum odpovídá dni provedení zm
 v časovém pásmu Europe/Prague. Starší záznamy byly doplněny zpětně podle průběhu
 vývoje v této konverzaci; datum změny se může lišit od data Git commitu.
 
+## 2026-12-31
+
+- Webový README popisuje nastavení poskytovatele v authentiku, získání identifikátoru `sub` přes náhled vybraného uživatele i přes API, propojení s účtem deníku a kontrolu přihlášení.
+
 ## 2026-12-30
 
 - Web podporuje volitelné přihlášení přes authentik pomocí OpenID Connect a knihovny openid-client. Aktivní relaci využije automaticky, při potřebě interakce nabídne tlačítko a běžný formulář. Odhlášení ukončuje místní relaci.

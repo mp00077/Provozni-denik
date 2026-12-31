@@ -455,15 +455,55 @@ Na Debianu použijte stejný příkaz s `npm`.
 
 ## Jednotné přihlášení přes authentik
 
-1. V authentiku vytvořte aplikaci a [poskytovatele OAuth2/OpenID Connect](https://docs.goauthentik.io/add-secure-apps/providers/oauth2)
-   typu Confidential. Vyberte podpisový klíč, rozsah `openid` a stabilní unikátní
-   identifikátor uživatele pro `sub`. Povolte přístup jen oprávněným uživatelům.
-   Pro automatický průchod použijte autorizační tok bez další výzvy k souhlasu.
-2. Zaregistrujte přesnou návratovou adresu `https://denik.firma.cz/api/authentik/callback`
-   v režimu Strict. Doménu nahraďte skutečnou veřejnou adresou z `APP_ORIGIN`.
-3. V deníku založte účet s požadovanou rolí. V náhledu poskytovatele pro daného
-   uživatele zjistěte hodnotu claimu `sub` pro tuto aplikaci. Do `web/.env.local`
-   nebo prostředí služby doplňte vlastní hodnoty podle příkladu.
+### Vytvoření aplikace a poskytovatele
+
+1. Přihlaste se do **Admin interface → Applications → Applications → Create with Provider**.
+   Jako název zadejte například **Provozní deník** a jako slug `denik`.
+2. Vyberte **OAuth2/OpenID Provider**, typ klienta **Confidential** a autorizační
+   tok s implicitním souhlasem, pokud mají již přihlášení uživatelé projít bez dotazu.
+   Zkopírujte vygenerované **Client ID** a **Client Secret** pro konfiguraci serveru.
+3. V **Redirect URIs** zvolte **Strict** a zadejte přesně
+   `https://denik.firma.cz/api/authentik/callback`. Nahraďte doménu skutečnou
+   veřejnou HTTPS adresou deníku. Vyberte **Signing Key**, povolte rozsah
+   `openid` a v **Subject mode** ponechte stabilní identifikátor uživatele.
+4. Dokončete průvodce a v **Policy / Group / User Bindings** aplikace přiřaďte
+   oprávněnou skupinu nebo uživatele. V detailu poskytovatele otevřete odkaz
+   **OpenID Configuration** a z JSON zkopírujte přesnou hodnotu `issuer`
+   do `AUTHENTIK_ISSUER`. [Dokumentace poskytovatele](https://docs.goauthentik.io/add-secure-apps/providers/oauth2)
+
+### Kde získat sub konkrétního uživatele
+
+1. V authentiku otevřete **Admin interface → Applications → Providers** a klikněte
+   na název **poskytovatele deníku**. V náhledu dat uživatele (**Preview**) vyberte
+   účet osoby, kterou chcete propojit. Před kopírováním ověřte vybraného uživatele,
+   protože výchozí náhled může zobrazovat přihlášeného správce.
+2. Ve výsledném JSON najděte položku **`sub`**. Zkopírujte celou hodnotu mezi
+   uvozovkami včetně případných pomlček. Její formát závisí na **Subject mode**.
+3. Pokud vaše verze rozhraní nenabízí výběr uživatele, použijte ve stejném
+   prohlížeči přihlášeném jako správce API své instance. V
+   `/api/v3/providers/oauth2/` najděte poskytovatele podle jména a opište jeho
+   číselné `pk`. V `/api/v3/core/users/?username=novak` ověřte hledaný účet
+   a opište jeho číselné `pk`. Pro poskytovatele s `pk=12` a uživatele s
+   `pk=34` otevřete následující adresu a nahraďte hostitele i obě čísla.
+
+   ```text
+   https://auth.firma.cz/api/v3/providers/oauth2/12/preview_user/?for_user=34
+   ```
+
+   Z odpovědi vezměte **`preview.sub`**. Parametr `for_user` ponechte vyplněný,
+   jinak API vrátí náhled účtu přihlášeného správce. Správce potřebuje oprávnění
+   zobrazit poskytovatele a náhled zvoleného uživatele.
+   [Implementace náhledu v authentiku](https://github.com/goauthentik/authentik/blob/main/authentik/providers/oauth2/api/providers.py)
+
+4. V deníku otevřete **Správa uživatelů**, vyberte nebo vytvořte místní účet
+   a ověřte jeho roli. Například pro výsledek `{"preview":{"sub":"abc123"}}`
+   a účet deníku `novak` zapište `AUTHENTIK_USERS_JSON='{"abc123":"novak"}'`.
+   Pro další osoby přidejte další dvojice do stejného JSON objektu. Při změně
+   **Subject mode** znovu ověřte hodnoty v mapování.
+
+### Konfigurace a ověření přihlášení
+
+Do `web/.env.local` nebo prostředí služby doplňte hodnoty ze svého poskytovatele.
 
 ```dotenv
 APP_ORIGIN=https://denik.firma.cz
@@ -477,6 +517,11 @@ Issuer zkopírujte přesně včetně koncového lomítka. Přihlašovací jména
 musí odpovídat účtům deníku. Při smazání nebo opětovném použití jména aktualizujte
 i mapování. Přístup automaticky nevzniká shodou e-mailu nebo jména.
 Po aktualizaci kódu spusťte `.\start.ps1 -Mode Production`.
+Pro kontrolu otevřete soukromé okno, přihlaste se v něm do authentiku jako
+propojený uživatel a ve stejném okně otevřete veřejnou adresu deníku. Ověřte
+jméno a roli v deníku. Při odmítnutí přístupu porovnejte `preview.sub` s klíčem
+v JSON a přihlašovací jméno účtu deníku s hodnotou vpravo. Při chybě
+přesměrování porovnejte **Redirect URI** s `APP_ORIGIN` a cestou callbacku.
 
 Při otevření webu se deník jednou pokusí využít aktivní relaci authentiku
 bez zadávání hesla. Vyžaduje-li authentik přihlášení, MFA nebo souhlas, pokračujte
